@@ -1,0 +1,8 @@
+# gralloc shared-memory memfd created by the Mali allocator
+allow { appdomain bootanim surfaceflinger system_server mediaswcodec mediaserver cameraserver
+        hal_graphics_composer_default hal_camera_default mediacodec }
+      hal_graphics_allocator_default_tmpfs:file { read write getattr map };
+get_prop(domain, vendor_mali_prop)
+
+hal_client_domain(hal_graphics_composer_default, hal_graphics_allocator)
+allow hal_graphics_composer_default self:netlink_kobject_uevent_socket create_socket_perms_no_ioctl;

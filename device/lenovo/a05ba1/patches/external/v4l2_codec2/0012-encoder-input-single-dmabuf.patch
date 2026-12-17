@@ -1,0 +1,15 @@
+diff --git a/v4l2/V4L2Encoder.cpp b/v4l2/V4L2Encoder.cpp
+index 730827c..08e0e11 100644
+--- a/v4l2/V4L2Encoder.cpp
++++ b/v4l2/V4L2Encoder.cpp
+@@ -769,6 +769,10 @@ bool V4L2Encoder::enqueueInputBuffer(std::unique_ptr<InputFrame> frame) {
+ 
+     std::vector<int> fds = frame->fds();
+     if (mInputLayout->mMultiPlanar) {
++        // Mali gralloc stores all color planes in the first dma-buf; the following handle fds
++        // are metadata (memfd) and are not dma-bufs. Submit the first fd for every memory plane.
++        ALOG_ASSERT(!fds.empty());
++        fds.assign(planes.size(), fds[0]);
+         // If the input format is multi-planar, then we need to submit one memory plane per color
+         // plane of our input frames.
+         for (size_t i = 0; i < planes.size(); ++i) {

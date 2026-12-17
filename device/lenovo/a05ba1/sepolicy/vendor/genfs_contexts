@@ -1,0 +1,21 @@
+# sysfs GPU
+genfscon sysfs /devices/platform/13040000.mali       u:object_r:sysfs_gpu:s0
+# sysfs display backlight
+genfscon sysfs /devices/platform/14014000.dsi         u:object_r:sysfs_display:s0
+genfscon sysfs /class/backlight                        u:object_r:sysfs_leds:s0
+genfscon sysfs /devices/platform/backlight             u:object_r:sysfs_leds:s0
+# proc
+genfscon proc /bootprof                                u:object_r:proc_bootprof:s0
+# --- SELinux round 1 ---
+genfscon sysfs /module/mali_kbase                                       u:object_r:sysfs_gpu:s0
+genfscon sysfs /firmware/devicetree/base/compatible                     u:object_r:sysfs_mtk_dt:s0
+genfscon sysfs /firmware/devicetree/base/soc/vcu@0                      u:object_r:sysfs_mtk_dt:s0
+genfscon sysfs /firmware/devicetree/base/chosen/atag,devinfo            u:object_r:sysfs_mtk_dt:s0
+# battery / charger
+genfscon sysfs /devices/platform/i2c-power/i2c-2/2-000b/power_supply    u:object_r:sysfs_batteryinfo:s0
+genfscon sysfs /devices/platform/i2c-power/i2c-2/2-006b/power_supply    u:object_r:sysfs_batteryinfo:s0
+genfscon sysfs /devices/platform/i2c-power/i2c-2/2-006b/wakeup          u:object_r:sysfs_wakeup:s0
+# IIO sensors
+genfscon sysfs /bus/iio/devices                                         u:object_r:sysfs_iio:s0
+genfscon sysfs /devices/platform/soc/11001000.adc/iio:device1           u:object_r:sysfs_iio:s0
+genfscon sysfs /devices/platform/soc/11008000.i2c/i2c-1/1-0018/iio:device0 u:object_r:sysfs_iio:s0

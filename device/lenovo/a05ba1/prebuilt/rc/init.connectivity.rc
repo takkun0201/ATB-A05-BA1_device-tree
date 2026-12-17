@@ -1,0 +1,20 @@
+on post-fs-data
+    mkdir /data/vendor/stp_dump 0775 system system
+    mkdir /data/vendor/connsyslog 0775 system system
+    start a05_radio_init
+
+on property:vendor.connsys.driver.ready=yes
+    start wmt_launcher
+
+service a05_radio_init /vendor/bin/a05_radio_init
+    class core
+    user system
+    group system
+    disabled
+    oneshot
+
+service wmt_launcher /vendor/bin/wmt_launcher -p /vendor/firmware/
+    class hal
+    user system
+    group system
+    disabled

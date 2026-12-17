@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 「SIM」「モバイル ネットワーク」「SIM ステータス」などを表示しない -->
+    <bool name="config_show_sim_info">false</bool>
+    <!-- 緊急情報（電話がないので不要） -->
+    <bool name="config_show_emergency_info_in_device_info">false</bool>
+    <!-- 緊急 SOS（緊急通報アプリがないので非表示にする。開くと落ちる対策） -->
+    <bool name="config_show_emergency_gesture_settings">false</bool>
+    <!-- 「安全性と緊急通報」をトップから消す（Wi-Fi 専用端末で不要） -->
+    <bool name="config_show_emergency_settings">false</bool>
+</resources>

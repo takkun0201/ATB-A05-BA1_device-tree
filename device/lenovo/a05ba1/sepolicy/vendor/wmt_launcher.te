@@ -1,0 +1,4 @@
+type wmt_launcher, domain;
+type wmt_launcher_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(wmt_launcher)
+permissive wmt_launcher;

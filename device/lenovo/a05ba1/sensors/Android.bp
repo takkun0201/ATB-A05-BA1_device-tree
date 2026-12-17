@@ -1,0 +1,16 @@
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+cc_library_shared {
+    name: "sensors.a05ba",
+    defaults: ["android.hardware.sensors@2.X-multihal-defaults"],
+    vendor: true,
+    relative_install_path: "hw",
+    srcs: [
+        "SensorsSubHal.cpp",
+    ],
+    shared_libs: [
+        "android.hardware.sensors@2.0-ScopedWakelock",
+    ],
+}

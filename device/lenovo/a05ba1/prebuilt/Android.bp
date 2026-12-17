@@ -1,0 +1,284 @@
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+// --- Wi-Fi ---
+
+cc_prebuilt_library_shared {
+    name: "libwifi-hal",
+    vendor: true,
+    srcs: ["wifi/libwifi-hal.so"],
+    check_elf_files: false,
+    prefer: true,
+    // same headers the AOSP source libwifi-hal exports (needed by android.hardware.wifi-service)
+    export_include_dirs: ["wifi/include"],
+    header_libs: ["wifi_legacy_headers"],
+    export_header_lib_headers: ["wifi_legacy_headers"],
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_binary {
+    name: "wmt_launcher",
+    vendor: true,
+    srcs: ["wifi/wmt_launcher"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_binary {
+    name: "a05_radio_init",
+    vendor: true,
+    srcs: ["wifi/a05_radio_init"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+// --- Mali gralloc (overrides AOSP gralloc.default from base_vendor.mk) ---
+
+cc_prebuilt_library_shared {
+    name: "gralloc.default",
+    vendor: true,
+    srcs: ["mali/gralloc.default.so"],
+    relative_install_path: "hw",
+    prefer: true,
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+// --- Mali GPU (kbase r48p0) ---
+
+cc_prebuilt_library_shared {
+    name: "libGLES_mali",
+    vendor: true,
+    srcs: ["mali/egl/libGLES_mali.so"],
+    shared_libs: [
+        "libdmabufheap",
+        "android.hardware.graphics.common-V5-ndk",
+    ],
+    relative_install_path: "egl",
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "vulkan.mali",
+    vendor: true,
+    srcs: ["mali/vulkan.mali.so"],
+    relative_install_path: "hw",
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "mapper.arm",
+    vendor: true,
+    srcs: ["mali/mapper.arm.so"],
+    shared_libs: [
+        "libdmabufheap",
+        "android.hardware.graphics.common-V5-ndk",
+    ],
+    relative_install_path: "hw",
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "android.hardware.graphics.allocator-V2-arm",
+    vendor: true,
+    srcs: ["mali/android.hardware.graphics.allocator-V2-arm.so"],
+    shared_libs: [
+        "libdmabufheap",
+        "android.hardware.graphics.common-V5-ndk",
+    ],
+    relative_install_path: "hw",
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "arm.graphics-V5-ndk",
+    vendor: true,
+    srcs: ["mali/arm.graphics-V5-ndk.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_binary {
+    name: "android.hardware.graphics.allocator-service",
+    vendor: true,
+    srcs: ["mali/android.hardware.graphics.allocator-service"],
+    shared_libs: ["android.hardware.graphics.common-V5-ndk"],
+    relative_install_path: "hw",
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+// --- Lights (A14 HAL) ---
+
+cc_prebuilt_binary {
+    name: "android.hardware.lights-service",
+    vendor: true,
+    srcs: ["lights/android.hardware.lights-service"],
+    // shared_libs pull in the vendor variants (PRODUCT_PACKAGES only installs system variants)
+    shared_libs: [
+        "libbase",
+        "libbinder_ndk",
+        "android.hardware.light-V1-ndk",
+    ],
+    relative_install_path: "hw",
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+// --- Audio ---
+
+cc_prebuilt_library_shared {
+    name: "audio.primary.a05ba",
+    vendor: true,
+    srcs: ["audio/audio.primary.a05ba.so"],
+    shared_libs: [
+        "libhardware",
+        "libtinyalsav2",
+        "libtinycompress",
+        "libaudiohalcm",
+        "libaudioutils",
+        "libsysutils",
+    ],
+    relative_install_path: "hw",
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libaudiohalcm",
+    vendor: true,
+    srcs: ["audio/libaudiohalcm.so"],
+    shared_libs: [
+        "libhardware",
+        "libexpat",
+        "libtinyalsav2",
+    ],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+// --- Sensors (multihal sub-HAL) ---
+// sensors.a05ba is now built from source in ../sensors (axis mapping changed).
+// The old prebuilt is kept as sensors/sensors.a05ba.so.prebuilt-old for rollback.
+
+// --- Media ---
+
+cc_prebuilt_binary {
+    name: "vpud.mt8365",
+    vendor: true,
+    srcs: ["media/vpud.mt8365"],
+    shared_libs: ["libprocessgroup"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_binary {
+    name: "mdpd",
+    vendor: true,
+    srcs: ["media/mdpd"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+    relative_install_path: "hw",
+}
+
+cc_prebuilt_library_shared {
+    name: "libmdpd",
+    vendor: true,
+    srcs: ["media/libmdpd.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libmdpdposix",
+    vendor: true,
+    srcs: ["media/libmdpdposix.so"],
+    shared_libs: ["libion"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+// MDP engine library, dlopen'ed by mdpd
+cc_prebuilt_library_shared {
+    name: "libmdp.mt8365",
+    vendor: true,
+    srcs: ["media/libmdp.mt8365.so"],
+    shared_libs: [
+        "libhidlmemory",
+        "libion",
+        "libmdpdposix",
+    ],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libvpud_vcodec",
+    vendor: true,
+    srcs: ["media/libvpud_vcodec.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libvcodecdrv",
+    vendor: true,
+    srcs: ["media/libvcodecdrv.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libvcodec_utility",
+    vendor: true,
+    srcs: ["media/libvcodec_utility.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}

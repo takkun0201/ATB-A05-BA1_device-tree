@@ -1,0 +1,96 @@
+mt6577_auxadc.ko:
+phy-mtk-tphy.ko:
+mtk-pmic-keys.ko:
+reset.ko:
+mtk-pmic-wrap.ko:
+mtk-smi.ko:
+bt_drv.ko: wmt_drv.ko btif.ko
+i2c-mt65xx.ko:
+mali_kbase.ko:
+ion_compat.ko:
+mtk_mdp_cmdq.ko: mtk-cmdq-helper.ko mtk-cmdq-mailbox.ko
+panel-a05ba-wuxga.ko:
+mtk-infracfg.ko:
+mtu3.ko:
+clk-mt8365-apu.ko: clk-mtk.ko reset.ko clk-gate.ko clk-mux.ko
+i2c-algo-bit.ko:
+mtk_iommu.ko:
+mtk-socinfo.ko:
+pwm-mtk-disp.ko:
+pinctrl-mt8365.ko: pinctrl-mtk-common.ko mtk-eint.ko
+mediatek-cpufreq.ko:
+lc709203f.ko:
+industrialio-triggered-buffer.ko: kfifo_buf.ko
+clk-gate.ko:
+pinctrl-mtk-common.ko: mtk-eint.ko
+clk-mtk.ko: reset.ko clk-gate.ko clk-mux.ko
+mtk-pm-domains.ko:
+mtk-vcu.ko:
+st_accel_i2c.ko: st_sensors_i2c.ko st_accel.ko industrialio-triggered-buffer.ko kfifo_buf.ko st_sensors.ko
+wlan_drv_gen4m.ko: cfg80211.ko rfkill.ko wmt_chrdev_wifi.ko wmt_drv.ko btif.ko
+clk-mt8365-cam.ko: clk-mtk.ko reset.ko clk-gate.ko clk-mux.ko
+bq24160-a05.ko:
+novatek-nt36xxx.ko:
+kfifo_buf.ko:
+nvmem_mtk-efuse.ko:
+mtk-rng.ko:
+clk-mt8365-vdec.ko: clk-mtk.ko reset.ko clk-gate.ko clk-mux.ko
+mt6359-auxadc.ko:
+snd-soc-mt6357.ko:
+mtk_cam_isp.ko:
+rfkill.ko:
+mtk-eint.ko:
+mtk_wdt.ko:
+mt6779-keypad.ko: matrix-keymap.ko
+mtk-vpu.ko:
+clk-mt8365-venc.ko: clk-mtk.ko reset.ko clk-gate.ko clk-mux.ko
+extcon-mt6357-accdet.ko:
+mtk-mutex.ko: mtk-cmdq-helper.ko mtk-cmdq-mailbox.ko
+mali_mt8183_corex.ko:
+mtk_venc.ko: mtk-vpu.ko mtk_vcodec_common.ko
+clk-pll.ko:
+mediatek-drm.ko: drm_display_helper.ko mtk-mmsys.ko mtk-mutex.ko mtk-cmdq-helper.ko mtk-cmdq-mailbox.ko
+mtk_cam_cal.ko:
+gps_drv.ko: wmt_drv.ko btif.ko
+xhci-mtk-hcd.ko:
+mt8365-evk.ko: snd-soc-mt8365-pcm.ko snd-soc-mtk-common.ko
+wmt_drv.ko: btif.ko
+st_sensors.ko:
+focaltech-ft8205.ko:
+mtk_mdp_mt8365.ko: mtk-vpu.ko mtk-cmdq-helper.ko mtk-cmdq-mailbox.ko
+clk-mt8365-apmixedsys.ko: clk-pll.ko clk-mtk.ko reset.ko clk-gate.ko clk-mux.ko
+zsmalloc.ko:
+st_sensors_i2c.ko:
+snd-soc-mt8365-pcm.ko: snd-soc-mtk-common.ko
+st_accel.ko: industrialio-triggered-buffer.ko kfifo_buf.ko st_sensors.ko
+mtk_vdec.ko: mtk-vpu.ko mtk_vcodec_common.ko
+cfg80211.ko: rfkill.ko
+system_heap.ko:
+clk-mt8365.ko: clk-mtk.ko reset.ko clk-gate.ko clk-mux.ko
+mt6357-regulator.ko:
+mtk_vcodec_common.ko:
+clk-mux.ko:
+8250_mtk.ko:
+snd-soc-mtk-common.ko:
+mtk-cmdq-helper.ko: mtk-cmdq-mailbox.ko
+matrix-keymap.ko:
+rtc-mt6397.ko:
+cqhci.ko:
+pwm_bl.ko:
+i2c-gpio.ko: i2c-algo-bit.ko
+mt6397.ko:
+clk-mt8365-mfg.ko: clk-mtk.ko reset.ko clk-gate.ko clk-mux.ko
+mtk-mmsys.ko: mtk-cmdq-helper.ko mtk-cmdq-mailbox.ko
+wmt_chrdev_wifi.ko: wmt_drv.ko btif.ko
+mdp_sync.ko:
+clk-mt8365-mm.ko: clk-mtk.ko reset.ko clk-gate.ko clk-mux.ko
+phy-mtk-mipi-dsi-drv.ko:
+auxadc_thermal.ko:
+mtk_imgsensor.ko:
+usb-conn-gpio.ko:
+mtk-cmdq-mailbox.ko:
+zram.ko: zsmalloc.ko
+btif.ko:
+drm_display_helper.ko:
+irq-mtk-sysirq.ko:
+mtk-sd.ko: cqhci.ko

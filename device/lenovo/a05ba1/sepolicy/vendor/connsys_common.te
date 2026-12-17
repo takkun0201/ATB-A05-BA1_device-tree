@@ -1,0 +1,7 @@
+# a05_radio_init / wmt_launcher
+allow { a05_radio_init wmt_launcher } stpwmt_device:chr_file { rw_file_perms ioctl };
+allow a05_radio_init { wmt_wifi_device wmtdetect_device }:chr_file { rw_file_perms ioctl };
+set_prop({ a05_radio_init wmt_launcher }, vendor_connsys_prop)
+allow a05_radio_init mnt_vendor_file:dir search;
+allow a05_radio_init nvdata_file:dir r_dir_perms;
+allow a05_radio_init nvdata_file:file r_file_perms;

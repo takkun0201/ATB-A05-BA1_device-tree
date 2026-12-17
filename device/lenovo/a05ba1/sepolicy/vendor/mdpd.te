@@ -1,0 +1,8 @@
+type mdpd, domain;
+type mdpd_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(mdpd)
+permissive mdpd;
+
+allow mdpd mtk_vcu_device:chr_file rw_file_perms;
+allow mdpd mtk_vcu_device:chr_file { ioctl map };
+allow mdpd sysfs_mtk_dt:file r_file_perms;

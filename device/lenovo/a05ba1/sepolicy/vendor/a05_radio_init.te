@@ -1,0 +1,4 @@
+type a05_radio_init, domain;
+type a05_radio_init_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(a05_radio_init)
+permissive a05_radio_init;

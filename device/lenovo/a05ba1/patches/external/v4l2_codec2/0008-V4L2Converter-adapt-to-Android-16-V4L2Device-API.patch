@@ -1,0 +1,56 @@
+From a1a750b2520afabf289615c8657bbd218e54e1ab Mon Sep 17 00:00:00 2001
+From: takkun0201 <takkun0201@users.noreply.github.com>
+Date: Tue, 1 Dec 2026 05:55:12 +0900
+Subject: [PATCH 8/9] V4L2Converter: adapt to Android 16 V4L2Device API
+
+startPolling() now takes the task runner, and
+enumerateSupportedProfiles() must handle Type::kConverter (converters
+have no codec profiles).
+
+Change-Id: I950b0ee95ad3b7c4d09a774cf310ef3209dcfdac
+---
+ v4l2/V4L2Converter.cpp | 6 ++++--
+ v4l2/V4L2Device.cpp    | 3 +++
+ 2 files changed, 7 insertions(+), 2 deletions(-)
+
+diff --git a/v4l2/V4L2Converter.cpp b/v4l2/V4L2Converter.cpp
+index 94e9738..a616a67 100644
+--- a/v4l2/V4L2Converter.cpp
++++ b/v4l2/V4L2Converter.cpp
+@@ -157,7 +157,8 @@ void V4L2Converter::configure(const ui::Size& size, VideoPixelFormat inputPixelF
+         onError();
+     }
+ 
+-    if (!mDevice->startPolling(::base::BindRepeating(&V4L2Converter::serviceDeviceTask, mWeakThis),
++    if (!mDevice->startPolling(mTaskRunner,
++                               ::base::BindRepeating(&V4L2Converter::serviceDeviceTask, mWeakThis),
+                                ::base::BindRepeating(&V4L2Converter::onError, mWeakThis))) {
+         ALOGE("Failed to start polling V4L2 device.");
+         onError();
+@@ -310,7 +311,8 @@ void V4L2Converter::flush() {
+         tryFetchVideoFrame();
+     }
+ 
+-    if (!mDevice->startPolling(::base::BindRepeating(&V4L2Converter::serviceDeviceTask, mWeakThis),
++    if (!mDevice->startPolling(mTaskRunner,
++                               ::base::BindRepeating(&V4L2Converter::serviceDeviceTask, mWeakThis),
+                                ::base::BindRepeating(&V4L2Converter::onError, mWeakThis))) {
+         ALOGE("Failed to start polling V4L2 device.");
+         onError();
+diff --git a/v4l2/V4L2Device.cpp b/v4l2/V4L2Device.cpp
+index 788abee..f0dd1d8 100644
+--- a/v4l2/V4L2Device.cpp
++++ b/v4l2/V4L2Device.cpp
+@@ -2333,6 +2333,9 @@ SupportedProfiles V4L2Device::enumerateSupportedProfiles(
+     case Type::kEncoder:
+         bufType = V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE;
+         break;
++    case Type::kConverter:
++        // Format converters have no codec profiles.
++        return profiles;
+     }
+ 
+     const auto& supportedPixelformats = enumerateSupportedPixelformats(bufType);
+-- 
+2.43.0
+

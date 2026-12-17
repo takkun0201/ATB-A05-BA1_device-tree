@@ -1,0 +1,10 @@
+# Private keys must never be committed (public keys / certificates are fine).
+signing_key.pem
+*signing_key*.pem
+*.pk8
+*_private*.pem
+*private_key*
+*.key
+*.p12
+*.jks
+keys/

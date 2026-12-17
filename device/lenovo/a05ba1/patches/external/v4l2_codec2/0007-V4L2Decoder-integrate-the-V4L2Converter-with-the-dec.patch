@@ -1,0 +1,456 @@
+From a059d99f17c63a5ea95f0cb3a1c74a4af076caad Mon Sep 17 00:00:00 2001
+From: takkun0201 <takkun0201@users.noreply.github.com>
+Date: Tue, 1 Dec 2026 05:55:12 +0900
+Subject: [PATCH 7/9] V4L2Decoder: integrate the V4L2Converter with the
+ decoding pipeline
+
+Some decoders (e.g. MediaTek) produce the tiled MM21 format, which is
+not consumable by Android clients. Detect such formats in the decoder
+and convert them to NV12 with V4L2Converter before they are returned.
+
+Port of Rita mtk-android-14 commit 30b20e4 to Android 16, where the
+decode component is split into a generic DecodeComponent (components/)
+and V4L2DecodeComponent (v4l2/):
+- DecodeComponent owns an optional VideoConverter and routes decoder
+  output, drain and flush through it; the converter's input frames come
+  from an internal C2VdaSimpleBlockPool and are handed back to the
+  decoder with releaseOutputFrame()
+- V4L2DecodeComponent creates the V4L2Converter
+- V4L2Decoder records the negotiated CAPTURE format in
+  startOutputQueue() and flags conversion only when the format actually
+  chosen needs it
+- Android 16's flush() keeps in-flight frames for reuse, so the
+  release-on-flush part of the original commit is not needed
+- the initial EOS buffer (new in Android 16) gets the same MediaTek
+  single-fd multiplane handling as regular output buffers
+
+(cherry picked from commit 30b20e4, adapted)
+Change-Id: Iaf34bf8391bb4bce1f166cd67d307aa95fb9949d
+---
+ components/DecodeComponent.cpp                | 114 +++++++++++++++---
+ .../v4l2_codec2/components/DecodeComponent.h  |  17 ++-
+ .../v4l2_codec2/components/VideoDecoder.h     |   6 +-
+ v4l2/V4L2DecodeComponent.cpp                  |  18 ++-
+ v4l2/V4L2Decoder.cpp                          |  26 +++-
+ v4l2/include/v4l2_codec2/v4l2/V4L2Decoder.h   |  13 ++
+ 6 files changed, 170 insertions(+), 24 deletions(-)
+
+diff --git a/components/DecodeComponent.cpp b/components/DecodeComponent.cpp
+index 00880d7..d7a07d7 100644
+--- a/components/DecodeComponent.cpp
++++ b/components/DecodeComponent.cpp
+@@ -15,6 +15,7 @@
+ #include <memory>
+ 
+ #include <C2.h>
++#include <C2AllocatorGralloc.h>
+ #include <C2PlatformSupport.h>
+ #include <Codec2Mapper.h>
+ #include <SimpleC2Interface.h>
+@@ -33,6 +34,8 @@
+ #include <v4l2_codec2/common/VideoTypes.h>
+ #include <v4l2_codec2/components/BitstreamBuffer.h>
+ #include <v4l2_codec2/components/VideoFramePool.h>
++#include <v4l2_codec2/plugin_store/C2VdaSimpleBlockPool.h>
++#include <v4l2_codec2/plugin_store/V4L2AllocatorId.h>
+ 
+ namespace android {
+ namespace {
+@@ -174,8 +177,9 @@ c2_status_t DecodeComponent::start() {
+ }
+ 
+ std::unique_ptr<VideoFramePool> DecodeComponent::getVideoFramePool(const ui::Size& size,
+-                                                                   HalPixelFormat pixelFormat,
+-                                                                   size_t numBuffers) {
++                                                                   const VideoPixelFormat pixelFormat,
++                                                                   size_t numBuffers,
++                                                                   bool isConverterNeeded) {
+     ALOGV("%s()", __func__);
+     ALOG_ASSERT(mDecoderTaskRunner->RunsTasksInCurrentSequence());
+ 
+@@ -194,19 +198,35 @@ std::unique_ptr<VideoFramePool> DecodeComponent::getVideoFramePool(const ui::Siz
+         return nullptr;
+     }
+ 
+-    // Get block pool ID configured from the client.
+-    auto poolId = mIntfImpl->getBlockPoolId();
+-    ALOGI("Using C2BlockPool ID = %" PRIu64 " for allocating output buffers", poolId);
+     std::shared_ptr<C2BlockPool> blockPool;
+-    auto status = GetCodec2BlockPool(poolId, std::move(sharedThis), &blockPool);
+-    if (status != C2_OK) {
+-        ALOGE("Graphic block allocator is invalid: %d", status);
+-        reportError(status);
+-        return nullptr;
++    if (isConverterNeeded) {
++        if (!mConverter) {
++            ALOGE("Decoder output needs conversion but no format converter is available");
++            reportError(C2_BAD_VALUE);
++            return nullptr;
++        }
++        mConverter->configure(size, pixelFormat, numBuffers);
++        mUseConverter = true;
++
++        // Decoder output stays internal: it only feeds the converter.
++        auto allocator = std::make_shared<C2AllocatorGralloc>(
++                V4L2AllocatorId::V4L2_SIMPLE_BUFFERPOOL, false);
++        blockPool = std::make_shared<C2VdaSimpleBlockPool>(allocator);
++    } else {
++        // Get block pool ID configured from the client.
++        auto poolId = mIntfImpl->getBlockPoolId();
++        ALOGI("Using C2BlockPool ID = %" PRIu64 " for allocating output buffers", poolId);
++        auto status = GetCodec2BlockPool(poolId, std::move(sharedThis), &blockPool);
++        if (status != C2_OK) {
++            ALOGE("Graphic block allocator is invalid: %d", status);
++            reportError(status);
++            return nullptr;
++        }
+     }
+ 
+-    return VideoFramePool::Create(std::move(blockPool), numBuffers, size, pixelFormat, mIsSecure,
+-                                  mDecoderTaskRunner);
++    // Always use flexible pixel 420 format YCBCR_420_888 in Android.
++    return VideoFramePool::Create(std::move(blockPool), numBuffers, size,
++                                  HalPixelFormat::YCBCR_420_888, mIsSecure, mDecoderTaskRunner);
+ }
+ 
+ c2_status_t DecodeComponent::stop() {
+@@ -272,6 +292,7 @@ void DecodeComponent::releaseTask() {
+     ALOG_ASSERT(mDecoderTaskRunner->RunsTasksInCurrentSequence());
+ 
+     mWeakThisFactory.InvalidateWeakPtrs();
++    mConverter = nullptr;
+     mDecoder = nullptr;
+ }
+ 
+@@ -408,7 +429,7 @@ void DecodeComponent::pumpPendingWorks() {
+         }
+ 
+         if (isEOSWork) {
+-            mDecoder->drain(::base::BindOnce(&DecodeComponent::onDrainDone, mWeakThis));
++            mDecoder->drain(::base::BindOnce(&DecodeComponent::onDecoderDrainDone, mWeakThis));
+             mIsDraining = true;
+         }
+ 
+@@ -702,6 +723,9 @@ void DecodeComponent::flushTask() {
+     ALOG_ASSERT(mDecoderTaskRunner->RunsTasksInCurrentSequence());
+ 
+     mDecoder->flush();
++    if (mConverter) {
++        mConverter->flush();
++    }
+     reportAbandonedWorks();
+ 
+     // Pending EOS work will be abandoned here due to component flush if any.
+@@ -781,12 +805,12 @@ void DecodeComponent::drainTask() {
+ 
+     if (!mWorksAtDecoder.empty()) {
+         ALOGV("Drain the pending works at the decoder.");
+-        mDecoder->drain(::base::BindOnce(&DecodeComponent::onDrainDone, mWeakThis));
++        mDecoder->drain(::base::BindOnce(&DecodeComponent::onDecoderDrainDone, mWeakThis));
+         mIsDraining = true;
+     }
+ }
+ 
+-void DecodeComponent::onDrainDone(VideoDecoder::DecodeStatus status) {
++void DecodeComponent::onDecoderDrainDone(VideoDecoder::DecodeStatus status) {
+     ALOGV("%s(status=%s)", __func__, VideoDecoder::DecodeStatusToString(status));
+     ALOG_ASSERT(mDecoderTaskRunner->RunsTasksInCurrentSequence());
+ 
+@@ -799,6 +823,38 @@ void DecodeComponent::onDrainDone(VideoDecoder::DecodeStatus status) {
+         return;
+ 
+     case VideoDecoder::DecodeStatus::kOk:
++        if (mUseConverter) {
++            // EOS is reported once the converter has flushed its last frames.
++            mConverter->drain(
++                    ::base::BindOnce(&DecodeComponent::onConverterDrainDone, mWeakThis));
++            return;
++        }
++        mIsDraining = false;
++        if (!reportEOSWork()) {
++            reportError(C2_CORRUPTED);
++            return;
++        }
++
++        mDecoderTaskRunner->PostTask(
++                FROM_HERE, ::base::BindOnce(&DecodeComponent::pumpPendingWorks, mWeakThis));
++        return;
++    }
++}
++
++void DecodeComponent::onConverterDrainDone(std::unique_ptr<VideoFrame> /*frame*/,
++                                           VideoConverter::ConvertStatus status) {
++    ALOGV("%s()", __func__);
++    ALOG_ASSERT(mDecoderTaskRunner->RunsTasksInCurrentSequence());
++
++    switch (status) {
++    case VideoConverter::ConvertStatus::kAborted:
++        return;
++
++    case VideoConverter::ConvertStatus::kError:
++        reportError(C2_CORRUPTED);
++        return;
++
++    case VideoConverter::ConvertStatus::kOk:
+         mIsDraining = false;
+         if (!reportEOSWork()) {
+             reportError(C2_CORRUPTED);
+@@ -811,6 +867,34 @@ void DecodeComponent::onDrainDone(VideoDecoder::DecodeStatus status) {
+     }
+ }
+ 
++void DecodeComponent::onDecodedFrameReady(std::unique_ptr<VideoFrame> frame) {
++    ALOGV("%s(bitstreamId=%d)", __func__, frame->getBitstreamId());
++    ALOG_ASSERT(mDecoderTaskRunner->RunsTasksInCurrentSequence());
++
++    if (!mUseConverter) {
++        onOutputFrameReady(std::move(frame));
++        return;
++    }
++    const int32_t bitstreamId = frame->getBitstreamId();
++    mConverter->convert(std::move(frame), ::base::BindOnce(&DecodeComponent::onConvertDone,
++                                                           mWeakThis, bitstreamId));
++}
++
++void DecodeComponent::onConvertDone(int32_t bitstreamId, std::unique_ptr<VideoFrame> frame,
++                                    VideoConverter::ConvertStatus status) {
++    ALOGV("%s(bitstreamId=%d, status=%s)", __func__, bitstreamId,
++          VideoConverter::ConverterStatusToString(status));
++    ALOG_ASSERT(mDecoderTaskRunner->RunsTasksInCurrentSequence());
++
++    // The converted frame went to onOutputFrameReady(); give the decoder its buffer back.
++    if (frame) {
++        mDecoder->releaseOutputFrame(std::move(frame));
++    }
++    if (status == VideoConverter::ConvertStatus::kError) {
++        reportError(C2_CORRUPTED);
++    }
++}
++
+ void DecodeComponent::reportError(c2_status_t error) {
+     ALOGE("%s(error=%u)", __func__, static_cast<uint32_t>(error));
+     ALOG_ASSERT(mDecoderTaskRunner->RunsTasksInCurrentSequence());
+diff --git a/components/include/v4l2_codec2/components/DecodeComponent.h b/components/include/v4l2_codec2/components/DecodeComponent.h
+index 27905c7..31decbc 100644
+--- a/components/include/v4l2_codec2/components/DecodeComponent.h
++++ b/components/include/v4l2_codec2/components/DecodeComponent.h
+@@ -18,6 +18,7 @@
+ #include <base/threading/thread.h>
+ 
+ #include <v4l2_codec2/components/DecodeInterface.h>
++#include <v4l2_codec2/components/VideoConverter.h>
+ #include <v4l2_codec2/components/VideoDecoder.h>
+ #include <v4l2_codec2/components/VideoFramePool.h>
+ 
+@@ -71,15 +72,21 @@ protected:
+ 
+     // Get the buffer pool.
+     std::unique_ptr<VideoFramePool> getVideoFramePool(const ui::Size& size,
+-                                                      HalPixelFormat pixelFormat,
+-                                                      size_t numBuffers);
++                                                      const VideoPixelFormat pixelFormat,
++                                                      size_t numBuffers, bool isConverterNeeded);
+     // Detect and report works with no-show frame, only used at VP8 and VP9.
+     void detectNoShowFrameWorksAndReportIfFinished(const C2WorkOrdinalStruct& currOrdinal);
+ 
+     // Finish callbacks of each method.
+     void onOutputFrameReady(std::unique_ptr<VideoFrame> frame);
+     void onDecodeDone(int32_t bitstreamId, VideoDecoder::DecodeStatus status);
+-    void onDrainDone(VideoDecoder::DecodeStatus status);
++    void onDecoderDrainDone(VideoDecoder::DecodeStatus status);
++    // Decoder output; goes through |mConverter| first when the decoder format needs it.
++    void onDecodedFrameReady(std::unique_ptr<VideoFrame> frame);
++    void onConvertDone(int32_t bitstreamId, std::unique_ptr<VideoFrame> frame,
++                       VideoConverter::ConvertStatus status);
++    void onConverterDrainDone(std::unique_ptr<VideoFrame> frame,
++                              VideoConverter::ConvertStatus status);
+     void onFlushDone();
+ 
+     // Try to process decoding works at |mPendingWorks|.
+@@ -103,6 +110,10 @@ protected:
+     std::shared_ptr<Listener> mListener;
+ 
+     std::unique_ptr<VideoDecoder> mDecoder;
++    // Optional hardware format converter (e.g. MediaTek MDP: MM21 -> NV12), created by the
++    // subclass. |mUseConverter| is set once the decoder reports a format that needs it.
++    std::unique_ptr<VideoConverter> mConverter;
++    bool mUseConverter = false;
+     // The queue of works that haven't processed and sent to |mDecoder|.
+     std::queue<std::unique_ptr<C2Work>> mPendingWorks;
+     // The works whose input buffers are sent to |mDecoder|. The key is the
+diff --git a/components/include/v4l2_codec2/components/VideoDecoder.h b/components/include/v4l2_codec2/components/VideoDecoder.h
+index 3e3fec4..5beb8dd 100644
+--- a/components/include/v4l2_codec2/components/VideoDecoder.h
++++ b/components/include/v4l2_codec2/components/VideoDecoder.h
+@@ -10,6 +10,7 @@
+ 
+ #include <base/callback.h>
+ 
++#include <v4l2_codec2/common/VideoPixelFormat.h>
+ #include <v4l2_codec2/common/VideoTypes.h>
+ #include <v4l2_codec2/components/BitstreamBuffer.h>
+ #include <v4l2_codec2/components/VideoFrame.h>
+@@ -27,7 +28,8 @@ public:
+     static const char* DecodeStatusToString(DecodeStatus status);
+ 
+     using GetPoolCB = ::base::RepeatingCallback<std::unique_ptr<VideoFramePool>(
+-            const ui::Size& size, HalPixelFormat pixelFormat, size_t numOutputBuffers)>;
++            const ui::Size& size, const VideoPixelFormat pixelFormat, size_t numOutputBuffers,
++            bool isConverterNeeded)>;
+     using DecodeCB = ::base::OnceCallback<void(DecodeStatus)>;
+     using OutputCB = ::base::RepeatingCallback<void(std::unique_ptr<VideoFrame>)>;
+     using ErrorCB = ::base::RepeatingCallback<void()>;
+@@ -37,6 +39,8 @@ public:
+     virtual void decode(std::unique_ptr<ConstBitstreamBuffer> buffer, DecodeCB decodeCb) = 0;
+     virtual void drain(DecodeCB drainCb) = 0;
+     virtual void flush() = 0;
++    // Give back a frame that was handed out through OutputCB once the converter is done with it.
++    virtual void releaseOutputFrame(std::unique_ptr<VideoFrame> frame) = 0;
+ };
+ 
+ }  // namespace android
+diff --git a/v4l2/V4L2DecodeComponent.cpp b/v4l2/V4L2DecodeComponent.cpp
+index 284b094..cb99e9e 100644
+--- a/v4l2/V4L2DecodeComponent.cpp
++++ b/v4l2/V4L2DecodeComponent.cpp
+@@ -6,6 +6,7 @@
+ #define LOG_TAG "V4L2DecodeComponent"
+ 
+ #include <v4l2_codec2/v4l2/V4L2DecodeComponent.h>
++#include <v4l2_codec2/v4l2/V4L2Converter.h>
+ #include <v4l2_codec2/v4l2/V4L2Decoder.h>
+ 
+ #include <base/bind.h>
+@@ -102,7 +103,7 @@ void V4L2DecodeComponent::startTask(c2_status_t* status, ::base::WaitableEvent*
+     mDecoder = V4L2Decoder::Create(mDebugStreamId, *codec, inputBufferSize, minNumOutputBuffers,
+                                    ::base::BindRepeating(&V4L2DecodeComponent::getVideoFramePool,
+                                                          ::base::Unretained(this)),
+-                                   ::base::BindRepeating(&V4L2DecodeComponent::onOutputFrameReady,
++                                   ::base::BindRepeating(&V4L2DecodeComponent::onDecodedFrameReady,
+                                                          ::base::Unretained(this)),
+                                    ::base::BindRepeating(&V4L2DecodeComponent::reportError,
+                                                          ::base::Unretained(this), C2_CORRUPTED),
+@@ -112,6 +113,21 @@ void V4L2DecodeComponent::startTask(c2_status_t* status, ::base::WaitableEvent*
+         return;
+     }
+ 
++    // The format converter is optional: it is only used when the decoder outputs a format
++    // that clients cannot consume (MediaTek MM21). Lack of converter HW is not an error yet.
++    mUseConverter = false;
++    mConverter = V4L2Converter::Create(
++            ::base::BindRepeating(&V4L2DecodeComponent::getVideoFramePool,
++                                  ::base::Unretained(this)),
++            ::base::BindRepeating(&V4L2DecodeComponent::onOutputFrameReady,
++                                  ::base::Unretained(this)),
++            ::base::BindRepeating(&V4L2DecodeComponent::reportError, ::base::Unretained(this),
++                                  C2_CORRUPTED),
++            mDecoderTaskRunner);
++    if (!mConverter) {
++        ALOGW("No V4L2Converter available");
++    }
++
+     // Get default color aspects on start.
+     if (!mIsSecure && *codec == VideoCodec::H264) {
+         if (mIntfImpl->queryColorAspects(&mCurrentColorAspects) != C2_OK) return;
+diff --git a/v4l2/V4L2Decoder.cpp b/v4l2/V4L2Decoder.cpp
+index 7e42a1b..e6ddbe1 100644
+--- a/v4l2/V4L2Decoder.cpp
++++ b/v4l2/V4L2Decoder.cpp
+@@ -247,10 +247,12 @@ bool V4L2Decoder::setupInitialOutput() {
+         return false;
+     }
+ 
++    // MediaTek: one dmabuf holds all planes, the UV plane is addressed by offset.
+     std::vector<int> fds;
+     for (size_t i = 0; i < mInitialEosBuffer->handle->numFds; i++) {
+-        fds.push_back(mInitialEosBuffer->handle->data[i]);
++        fds.push_back(mInitialEosBuffer->handle->data[0]);
+     }
++    eosBuffer->setPlaneDataOffset(1, (mCodedSize.width * mCodedSize.height));
+ 
+     if (!std::move(*eosBuffer).queueDMABuf(fds)) {
+         ALOGE("Failed to queue initial EOS buffer");
+@@ -307,6 +309,10 @@ bool V4L2Decoder::startOutputQueue(size_t minOutputBuffersCount, enum v4l2_memor
+     }
+     mCodedSize.set(adjustedFormat->fmt.pix_mp.width, adjustedFormat->fmt.pix_mp.height);
+     mVisibleRect = getVisibleRect(mCodedSize);
++    mOutputPixFmt = adjustedFormat->fmt.pix_mp.pixelformat;
++    mOutputRequiresConversion =
++            std::find(kFourccsRequiringConversion.begin(), kFourccsRequiringConversion.end(),
++                      mOutputPixFmt) != kFourccsRequiringConversion.end();
+ 
+     ALOGI("Need %zu output buffers. coded size: %s, visible rect: %s", *numOutputBuffers,
+           toString(mCodedSize).c_str(), toString(mVisibleRect).c_str());
+@@ -528,6 +534,13 @@ void V4L2Decoder::pumpDecodeRequest() {
+     }
+ }
+ 
++void V4L2Decoder::releaseOutputFrame(std::unique_ptr<VideoFrame> frame) {
++    ALOG_ASSERT(mTaskRunner->RunsTasksInCurrentSequence());
++    if (mVideoFramePool) {
++        mVideoFramePool->releaseFrame(std::move(frame));
++    }
++}
++
+ void V4L2Decoder::flush() {
+     ATRACE_CALL();
+     ALOGV("%s()", __func__);
+@@ -756,9 +769,14 @@ bool V4L2Decoder::changeResolution() {
+     // Release the previous VideoFramePool before getting a new one to guarantee only one pool
+     // exists at the same time.
+     mVideoFramePool.reset();
+-    // Always use flexible pixel 420 format YCBCR_420_888 in Android.
+-    mVideoFramePool = mGetPoolCb.Run(mCodedSize, HalPixelFormat::YCBCR_420_888,
+-                                     mOutputQueue->allocatedBuffersCount());
++    const std::optional<Fourcc> outputFourcc = Fourcc::fromV4L2PixFmt(mOutputPixFmt);
++    if (!outputFourcc) {
++        ALOGE("Unknown output pixel format %s", fourccToString(mOutputPixFmt).c_str());
++        return false;
++    }
++    mVideoFramePool = mGetPoolCb.Run(mCodedSize, outputFourcc->toVideoPixelFormat(),
++                                     mOutputQueue->allocatedBuffersCount(),
++                                     mOutputRequiresConversion);
+     if (!mVideoFramePool) {
+         ALOGE("Failed to get block pool with size: %s", toString(mCodedSize).c_str());
+         return false;
+diff --git a/v4l2/include/v4l2_codec2/v4l2/V4L2Decoder.h b/v4l2/include/v4l2_codec2/v4l2/V4L2Decoder.h
+index e537f0c..1f4500c 100644
+--- a/v4l2/include/v4l2_codec2/v4l2/V4L2Decoder.h
++++ b/v4l2/include/v4l2_codec2/v4l2/V4L2Decoder.h
+@@ -33,6 +33,13 @@ namespace android {
+ constexpr std::initializer_list<uint32_t> kSupportedOutputFourccs = {
+         Fourcc::YU12, Fourcc::YV12, Fourcc::YM12, Fourcc::YM21,
+         Fourcc::NV12, Fourcc::NV21, Fourcc::NM12, Fourcc::NM21,
++        Fourcc::MM21,
++};
++
++// Supported formats that are not consumable by Android clients and need a
++// V4L2Converter pass (e.g. MediaTek tiled MM21 -> NV12).
++constexpr std::initializer_list<uint32_t> kFourccsRequiringConversion = {
++        Fourcc::MM21,
+ };
+ 
+ class V4L2Decoder : public VideoDecoder {
+@@ -46,6 +53,7 @@ public:
+     void decode(std::unique_ptr<ConstBitstreamBuffer> buffer, DecodeCB decodeCb) override;
+     void drain(DecodeCB drainCb) override;
+     void flush() override;
++    void releaseOutputFrame(std::unique_ptr<VideoFrame> frame) override;
+ 
+ private:
+     static constexpr size_t kNumInputBuffers = 16;
+@@ -142,6 +150,11 @@ private:
+     // Currently enqueued frame at the deocder device, mapped using V4L2 buffer ID.
+     std::map<size_t, std::unique_ptr<VideoFrame>> mFrameAtDevice;
+ 
++    // V4L2 pixel format negotiated on the CAPTURE queue, and whether frames in that
++    // format must go through the converter before reaching the client.
++    uint32_t mOutputPixFmt = 0;
++    bool mOutputRequiresConversion = false;
++
+     // A queue of previously enqueued frames, that were returned during flush
+     // (STREAMOFF). Those frames will be reused as soon as `tryFetchVideoFrame`
+     // is called. This is a workaround for b/297228544 and helps with general
+-- 
+2.43.0
+

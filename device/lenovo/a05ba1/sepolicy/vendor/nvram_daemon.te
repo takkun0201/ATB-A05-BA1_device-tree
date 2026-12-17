@@ -1,0 +1,4 @@
+type nvram_daemon, domain;
+type nvram_daemon_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(nvram_daemon)
+permissive nvram_daemon;

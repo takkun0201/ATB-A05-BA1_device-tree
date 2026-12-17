@@ -1,0 +1,42 @@
+diff --git a/common/FormatConverter.cpp b/common/FormatConverter.cpp
+index 15e59ed..7972fec 100644
+--- a/common/FormatConverter.cpp
++++ b/common/FormatConverter.cpp
+@@ -235,10 +235,23 @@ c2_status_t FormatConverter::convertBlock(uint64_t frameIndex,
+     uint8_t* dstU = outputView.data()[C2PlanarLayout::PLANE_V];   // only for I420
+     uint8_t* dstV = outputView.data()[C2PlanarLayout::PLANE_U];   // only for I420
+     uint8_t* dstUV = outputView.data()[C2PlanarLayout::PLANE_U];  // only for NV12
+-    const int dstStrideY = outputLayout.planes[C2PlanarLayout::PLANE_Y].rowInc;
++    int dstStrideY = outputLayout.planes[C2PlanarLayout::PLANE_Y].rowInc;
+     const int dstStrideU = outputLayout.planes[C2PlanarLayout::PLANE_V].rowInc;   // only for I420
+     const int dstStrideV = outputLayout.planes[C2PlanarLayout::PLANE_U].rowInc;   // only for I420
+-    const int dstStrideUV = outputLayout.planes[C2PlanarLayout::PLANE_U].rowInc;  // only for NV12
++    int dstStrideUV = outputLayout.planes[C2PlanarLayout::PLANE_U].rowInc;  // only for NV12
++    // The MTK encoder reads the input with bytesperline == coded width and ignores the gralloc
++    // stride. Mali pads the NV12 stride (e.g. 1760 -> 1792), which skews the picture. Write the
++    // planes with the coded width as stride; the gralloc plane offsets stay valid because the
++    // padded stride is never smaller than the coded width.
++    if (mOutFormat == VideoPixelFormat::NV12 &&
++        (dstStrideY != static_cast<int>(mCodedSize.width) ||
++         dstStrideUV != static_cast<int>(mCodedSize.width))) {
++        ALOGW_IF(!mStrideWarned, "Overriding NV12 stride Y=%d UV=%d with coded width %d",
++                 dstStrideY, dstStrideUV, mCodedSize.width);
++        mStrideWarned = true;
++        dstStrideY = mCodedSize.width;
++        dstStrideUV = mCodedSize.width;
++    }
+ 
+     if (inputLayout.type == C2PlanarLayout::TYPE_YUV) {
+         const uint8_t* srcY = inputView.data()[C2PlanarLayout::PLANE_Y];
+diff --git a/common/include/v4l2_codec2/common/FormatConverter.h b/common/include/v4l2_codec2/common/FormatConverter.h
+index b4aacca..258b6ec 100644
+--- a/common/include/v4l2_codec2/common/FormatConverter.h
++++ b/common/include/v4l2_codec2/common/FormatConverter.h
+@@ -112,6 +112,7 @@ private:
+     ui::Size mVisibleSize;
+     // The video frame coded size.
+     ui::Size mCodedSize;
++    bool mStrideWarned = false;
+ };
+ 
+ }  // namespace android

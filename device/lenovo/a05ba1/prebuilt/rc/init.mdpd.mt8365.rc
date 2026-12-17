@@ -1,0 +1,4 @@
+service mediatek.mdpd /vendor/bin/hw/mdpd
+    class hal
+    user system
+    group system media

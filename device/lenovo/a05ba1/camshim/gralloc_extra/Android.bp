@@ -1,0 +1,10 @@
+// Stand-in libgralloc_extra.so for the stock camera HAL on the Mali gralloc;
+// replaces the stock file.  See gralloc_extra.cpp.
+cc_library_shared {
+    name: "libgralloc_extra",
+    vendor: true,
+    srcs: ["gralloc_extra.cpp"],
+    shared_libs: ["libui", "libcutils", "liblog", "libutils"],
+    header_libs: ["libsystem_headers", "libnativebase_headers"],
+    cflags: ["-Wall", "-Werror"],
+}

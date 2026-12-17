@@ -1,0 +1,55 @@
+# bluetooth
+/dev/rfkill                     0660  bluetooth  net_bt
+/sys/class/rfkill/rfkill0 type  0660  bluetooth  net_bt
+/sys/class/rfkill/rfkill0 state 0660  bluetooth  net_bt
+
+/dev/wmtdetect                 0660  system  system
+/dev/stpwmt                    0660  system  system
+/dev/wmtWifi                   0660  system  wifi
+/dev/stpbt                     0660  bluetooth  bluetooth
+
+# camera
+/dev/media*       0660  system  camera
+/dev/v4l-subdev*  0660  system  camera
+/dev/video*       0660  media  camera
+/dev/vpu1         0660  system  camera
+
+# gpu
+/dev/mali*           0666  system  graphics
+/dev/dri/card0       0666  system  graphics
+/dev/dri/card1       0666  system  graphics
+/dev/dri/card2       0666  system  graphics
+/dev/dri/card3       0666  system  graphics
+/dev/dri/renderD128  0666  system  graphics
+
+# dma
+/dev/dma_heap/reserved         0666  system  graphics
+/dev/dma_heap/system           0666  system  graphics
+/dev/dma_heap/system-uncached  0666  system  graphics
+
+# optee
+/dev/tee0      0660  system  system
+/dev/teepriv0  0660  system  system
+
+# usb
+subsystem usbmisc
+    devname uevent_devname
+
+# vcu
+/dev/vcu1  0660  system  system
+
+# The built-in LIS2DW12 samples on demand through the sensors HAL.
+/sys/devices/platform/soc/11008000.i2c/i2c-1/1-0018/iio:device* sampling_frequency 0660 system system
+
+# camera (stock HAL; nodes come from ion_compat / mdp_sync / mtk_mdp_cmdq / mtk_imgsensor /
+# mtk_cam_sysram / mtk_cam_isp / mtk_cam_cal)
+/dev/mtk_ion              0660   root       camera
+/dev/mtk_cmdq             0660   system     camera
+/dev/mdp_sync             0660   system     camera
+/dev/camera-isp           0660   system     camera
+/dev/camera-sysram        0660   system     camera
+/dev/kd_camera_hw         0660   system     camera
+/dev/CAM_CAL_DRV          0660   system     camera
+
+# frp (PersistentDataBlockService); ueventd also matches the by-name link of the node
+/dev/block/by-name/frp    0600   system     system

@@ -1,0 +1,18 @@
+diff --git a/components/EncodeInterface.cpp b/components/EncodeInterface.cpp
+index 63b10fc..bef8167 100644
+--- a/components/EncodeInterface.cpp
++++ b/components/EncodeInterface.cpp
+@@ -320,8 +320,11 @@ void EncodeInterface::Initialize(const C2String& name, const SupportedCapabiliti
+                                              // RGB input (e.g. screenrecord) is converted
+                                              // to YUV on the CPU, so the producer must
+                                              // allocate CPU-readable buffers; Mali gralloc
+-                                             // refuses to lock them otherwise.
+-                                             static_cast<uint64_t>(BufferUsage::CPU_READ_OFTEN)))
++                                             // refuses to lock them otherwise.  This value
++                                             // is a C2MemoryUsage, not a gralloc usage:
++                                             // gralloc's CPU_READ_OFTEN (3) would also set
++                                             // C2's READ_PROTECTED bit.
++                                             C2MemoryUsage::CPU_READ))
+                          .build());
+ 
+     addParameter(

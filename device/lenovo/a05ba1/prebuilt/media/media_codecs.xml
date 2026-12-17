@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+    Parsed by the framework after media_codecs_c2.xml. Relaxes the size alignment
+    seen by MediaCodecList so 1080p/720p streams are not filtered out.
+    media_codecs_c2.xml keeps alignment 16x32 because the Mali gralloc reads it
+    (c2.v4l2.avc.decoder/encoder nodes) to align video buffers.
+-->
+<MediaCodecs>
+    <Decoders>
+        <MediaCodec name="c2.v4l2.avc.decoder" type="video/avc" update="true">
+            <Limit name="alignment" value="2x2" />
+        </MediaCodec>
+        <MediaCodec name="c2.v4l2.hevc.decoder" type="video/hevc" update="true">
+            <Limit name="alignment" value="2x2" />
+        </MediaCodec>
+        <MediaCodec name="c2.v4l2.vp9.decoder" type="video/x-vnd.on2.vp9" update="true">
+            <Limit name="alignment" value="2x2" />
+        </MediaCodec>
+    </Decoders>
+</MediaCodecs>

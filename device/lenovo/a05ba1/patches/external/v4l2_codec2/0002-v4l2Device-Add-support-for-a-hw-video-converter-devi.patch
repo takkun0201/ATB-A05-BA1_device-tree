@@ -1,0 +1,75 @@
+From bbde5c2243d90abf278514ceed32b11fd6ff648e Mon Sep 17 00:00:00 2001
+From: Wojciech Bieganski <wbieganski@baylibre.com>
+Date: Fri, 17 Jan 2025 15:59:37 +0100
+Subject: [PATCH 2/9] v4l2Device: Add support for a hw video converter device
+
+Some mediatek SoCs have a hw video converter called MDP (Multimedia
+Data Path). Allow it to be discovered as a V4L2 device.
+
+Change-Id: I644f5f8ce6601c00b19f915db6d7bf193573625c
+Signed-off-by: Wojciech Bieganski <wbieganski@baylibre.com>
+(cherry picked from commit 6908bdec44e0bdc0d34436403b1a02e91a13c99a)
+---
+ v4l2/V4L2Device.cpp                        | 24 ++++++++++++++++++++--
+ v4l2/include/v4l2_codec2/v4l2/V4L2Device.h |  2 +-
+ 2 files changed, 23 insertions(+), 3 deletions(-)
+
+diff --git a/v4l2/V4L2Device.cpp b/v4l2/V4L2Device.cpp
+index 0190deb..788abee 100644
+--- a/v4l2/V4L2Device.cpp
++++ b/v4l2/V4L2Device.cpp
+@@ -2477,8 +2477,11 @@ const V4L2Device::DeviceInfos& V4L2Device::getDeviceInfosForType(V4L2Device::Typ
+     case Type::kEncoder:
+         bufType = V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE;
+         break;
++    case Type::kConverter:
++        bufType = V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE;
++        break;
+     default:
+-        ALOGE("Only decoder and encoder types are supported!!");
++        ALOGE("Only converter, decoder and encoder types are supported!!");
+         return sNoDevices;
+     }
+ 
+@@ -2491,7 +2494,24 @@ const V4L2Device::DeviceInfos& V4L2Device::getDeviceInfosForType(V4L2Device::Typ
+             continue;
+         }
+ 
+-        const auto& supportedPixelformats = device->enumerateSupportedPixelformats(bufType);
++        std::vector<uint32_t> supportedPixelformats =
++                device->enumerateSupportedPixelformats(bufType);
++        // For kConverter devices, both output and capture supported formats should be saved for later use
++        if (type == Type::kConverter) {
++            std::vector<uint32_t> outFormats =
++                    device->enumerateSupportedPixelformats(V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE);
++            // TODO: Find a more generic way to confirm the video device is a v4l2 video converter
++            // Currently, to differentiate it from kDecoder an kEncoder, check the device supports I420 on both queues
++            if (std::find(supportedPixelformats.begin(), supportedPixelformats.end(), Fourcc::YU12) ==
++                        supportedPixelformats.end() ||
++                std::find(outFormats.begin(), outFormats.end(), Fourcc::YU12) == outFormats.end()) {
++                ALOGW("%s: %s is not a converter", __func__, path.c_str());
++                device->closeDevice();
++                continue;
++            }
++            supportedPixelformats.insert(supportedPixelformats.end(), outFormats.begin(), outFormats.end());
++        }
++
+         if (!supportedPixelformats.empty()) {
+             ALOGV("Found device: %s", path.c_str());
+             deviceInfos.push_back(std::make_pair(path, supportedPixelformats));
+diff --git a/v4l2/include/v4l2_codec2/v4l2/V4L2Device.h b/v4l2/include/v4l2_codec2/v4l2/V4L2Device.h
+index 29d4a2e..0981b7e 100644
+--- a/v4l2/include/v4l2_codec2/v4l2/V4L2Device.h
++++ b/v4l2/include/v4l2_codec2/v4l2/V4L2Device.h
+@@ -383,7 +383,7 @@ public:
+     // Returns number of planes of |pixFmt|.
+     static size_t getNumPlanesOfV4L2PixFmt(uint32_t pixFmt);
+ 
+-    enum class Type { kDecoder, kEncoder };
++    enum class Type { kDecoder, kEncoder, kConverter };
+ 
+     // Gets supported coding formats for |type| device and |pixelFormats|
+     static SupportedProfiles getSupportedProfiles(Type type,
+-- 
+2.43.0
+

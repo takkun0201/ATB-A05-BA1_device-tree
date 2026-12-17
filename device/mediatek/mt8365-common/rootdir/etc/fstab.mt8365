@@ -1,0 +1,21 @@
+# Android fstab file for MT8365
+# <dev>                              <mnt_point>          <type>  <mnt_flags and options>                                              <fs_mgr_flags>
+system                               /system              erofs   ro                                                                   wait,logical,first_stage_mount
+system_ext                           /system_ext          erofs   ro                                                                   wait,logical,first_stage_mount
+vendor                               /vendor              erofs   ro                                                                   wait,logical,first_stage_mount
+vendor_dlkm                          /vendor_dlkm         erofs   ro                                                                   wait,logical,first_stage_mount
+product                              /product             erofs   ro                                                                   wait,logical,first_stage_mount
+/dev/block/by-name/metadata          /metadata            ext4    noatime,nosuid,nodev,discard                                         wait,check,formattable,first_stage_mount
+/dev/block/by-name/userdata          /data                f2fs    noatime,nosuid,nodev,discard,reserve_root=32768,fsync_mode=nobarrier  latemount,wait,check,formattable,quota,reservedsize=128M,fileencryption=aes-256-xts:aes-256-cts,keydirectory=/metadata/vold/metadata_encryption
+/dev/block/by-name/para              /misc                emmc    defaults                                                             defaults
+/dev/block/by-name/boot              /boot                emmc    defaults                                                             recoveryonly
+/dev/block/by-name/vendor_boot       /vendor_boot         emmc    defaults                                                             recoveryonly
+/dev/block/by-name/cache             /cache               ext4    noatime,nosuid,nodev,noauto_da_alloc,discard                         wait,check,formattable
+/dev/block/by-name/persist           /mnt/vendor/persist  ext4    noatime,nosuid,nodev,barrier=1,data=ordered,nodelalloc,errors=panic  wait,check,formattable
+/dev/block/by-name/nvdata            /mnt/vendor/nvdata   ext4    noatime,nosuid,nodev,noauto_da_alloc,discard                         wait,check,formattable
+/dev/block/by-name/nvcfg             /mnt/vendor/nvcfg    ext4    noatime,nosuid,nodev,noauto_da_alloc,discard                         wait,check,formattable
+/dev/block/by-name/protect1          /mnt/vendor/protect1 ext4    noatime,nosuid,nodev,noauto_da_alloc,discard                         wait,check,formattable
+/dev/block/by-name/protect2          /mnt/vendor/protect2 ext4    noatime,nosuid,nodev,noauto_da_alloc,discard                         wait,check,formattable
+/dev/block/zram0                     none                 swap    defaults                                                             zramsize=314572800
+*/block/sd*                          auto                 auto    defaults                                                             voldmanaged=usb:auto,noemulatedsd
+/devices/platform/soc/11240000.mmc/mmc_host*  auto        auto    defaults                                                             voldmanaged=sdcard1:auto,encryptable=userdata

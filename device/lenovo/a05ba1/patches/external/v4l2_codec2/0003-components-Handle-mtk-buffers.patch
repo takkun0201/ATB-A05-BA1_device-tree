@@ -1,0 +1,52 @@
+From 2fa852b08f4d9d3779db6cfa631ee70d026fb253 Mon Sep 17 00:00:00 2001
+From: Vitor Sato Eschholz <vsatoes@baylibre.com>
+Date: Tue, 23 Sep 2025 14:28:07 +0000
+Subject: [PATCH 3/9] components: Handle mtk buffers
+
+On Mediatek boards, buffers having a multiplane pixel format hold only
+one FileDescriptor. The different planes can be found through relative
+offsets.
+
+Add support to handle this behaviour.
+
+Change-Id: Ife22787e1a1aa450bb99d1fc21deae87ec7d9248
+Signed-off-by: Wojciech Bieganski <wbieganski@baylibre.com>
+Signed-off-by: Vitor Sato Eschholz <vsatoes@baylibre.com>
+(cherry picked from commit ac3b1182470bc623a4e892878d06dd5b34056352)
+---
+ components/VideoFrame.cpp | 2 +-
+ v4l2/V4L2Decoder.cpp      | 5 +++++
+ 2 files changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/components/VideoFrame.cpp b/components/VideoFrame.cpp
+index b7481ad..6bde475 100644
+--- a/components/VideoFrame.cpp
++++ b/components/VideoFrame.cpp
+@@ -19,7 +19,7 @@ std::unique_ptr<VideoFrame> VideoFrame::Create(std::shared_ptr<C2GraphicBlock> b
+     std::vector<int> fds;
+     const C2Handle* const handle = block->handle();
+     for (int i = 0; i < handle->numFds; i++) {
+-        fds.emplace_back(handle->data[i]);
++        fds.emplace_back(handle->data[0]);
+     }
+ 
+     return std::unique_ptr<VideoFrame>(new VideoFrame(std::move(block), std::move(fds)));
+diff --git a/v4l2/V4L2Decoder.cpp b/v4l2/V4L2Decoder.cpp
+index 182c196..7e42a1b 100644
+--- a/v4l2/V4L2Decoder.cpp
++++ b/v4l2/V4L2Decoder.cpp
+@@ -879,6 +879,11 @@ void V4L2Decoder::onVideoFrameReady(
+     uint32_t v4l2Id = outputBuffer->bufferId();
+     ALOGV("QBUF to output queue, blockId=%u, V4L2Id=%u", blockId, v4l2Id);
+ 
++    // in non-contiguous multi plane case we use one data buffer/fd but we _tell_ the
++    // V4L2 we are going to use two separate planes, UV plane with additional offset
++    // within a buffer
++    outputBuffer->setPlaneDataOffset(1, (mCodedSize.width * mCodedSize.height));
++
+     if (!std::move(*outputBuffer).queueDMABuf(frame->getFDs())) {
+         ALOGE("%s(): Failed to QBUF to output queue, blockId=%u, V4L2Id=%u", __func__, blockId,
+               v4l2Id);
+-- 
+2.43.0
+

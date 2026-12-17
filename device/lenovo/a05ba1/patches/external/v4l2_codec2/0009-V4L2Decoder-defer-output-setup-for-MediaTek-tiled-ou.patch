@@ -1,0 +1,74 @@
+From f9513171223b0151261c27f3e1e38277b64a3eec Mon Sep 17 00:00:00 2001
+From: takkun0201 <takkun0201@users.noreply.github.com>
+Date: Tue, 1 Dec 2026 06:41:08 +0900
+Subject: [PATCH 9/9] V4L2Decoder: defer output setup for MediaTek tiled output
+
+Android 16 prepares the CAPTURE queue at a minimal size and queues an
+empty EOS GraphicBuffer in initialize() (setupInitialOutput()). The
+MediaTek vcodec driver (MM21/MT21 output) returns bogus sizes from
+G_FMT before the first SOURCE_CHANGE event and rejects that buffer:
+
+  Need 4 output buffers. coded size: 2147483647x2147483647
+  Failed to queue initial EOS buffer
+  Unable to setup initial output
+
+When the CAPTURE queue offers MM21 or MT21, skip setupInitialOutput()
+and set up the output on the resolution change event, as the
+pre-Android 16 flow did. All mInitialEosBuffer users already handle
+nullptr.
+
+Change-Id: I8828d3ffa37e5a65d6658e1c798212725c90bc7c
+---
+ v4l2/V4L2Decoder.cpp                        | 15 ++++++++++++++-
+ v4l2/include/v4l2_codec2/v4l2/V4L2Decoder.h |  2 ++
+ 2 files changed, 16 insertions(+), 1 deletion(-)
+
+diff --git a/v4l2/V4L2Decoder.cpp b/v4l2/V4L2Decoder.cpp
+index e6ddbe1..ef1bf70 100644
+--- a/v4l2/V4L2Decoder.cpp
++++ b/v4l2/V4L2Decoder.cpp
+@@ -169,7 +169,12 @@ bool V4L2Decoder::start(const VideoCodec& codec, const size_t inputBufferSize,
+         ALOGE("Failed to setup input format.");
+         return false;
+     }
+-    if (!setupInitialOutput()) {
++    // MediaTek vcodec (MM21/MT21 output) cannot prepare the CAPTURE queue before the first
++    // SOURCE_CHANGE event: G_FMT returns bogus sizes and an empty EOS buffer is rejected.
++    // Like the pre-Android 16 flow, set up the output only on the resolution change event.
++    if (hasTiledMediaTekOutput()) {
++        ALOGI("Deferring output setup until the first resolution change event");
++    } else if (!setupInitialOutput()) {
+         ALOGE("Unable to setup initial output");
+         return false;
+     }
+@@ -217,6 +222,14 @@ bool V4L2Decoder::setupInputFormat(const uint32_t inputPixelFormat, const size_t
+     return true;
+ }
+ 
++bool V4L2Decoder::hasTiledMediaTekOutput() {
++    for (const uint32_t& pixfmt :
++         mDevice->enumerateSupportedPixelformats(V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE)) {
++        if (pixfmt == Fourcc::MM21 || pixfmt == Fourcc::MT21) return true;
++    }
++    return false;
++}
++
+ bool V4L2Decoder::setupInitialOutput() {
+     ATRACE_CALL();
+     ALOGV("%s()", __func__);
+diff --git a/v4l2/include/v4l2_codec2/v4l2/V4L2Decoder.h b/v4l2/include/v4l2_codec2/v4l2/V4L2Decoder.h
+index 1f4500c..4d211a8 100644
+--- a/v4l2/include/v4l2_codec2/v4l2/V4L2Decoder.h
++++ b/v4l2/include/v4l2_codec2/v4l2/V4L2Decoder.h
+@@ -84,6 +84,8 @@ private:
+ 
+     // Sets minimal resolution and allocates minimal amount of output buffers for
+     // drain done signaling.
++    // True when the CAPTURE queue offers MediaTek tiled formats (MM21/MT21).
++    bool hasTiledMediaTekOutput();
+     bool setupInitialOutput();
+     // Find the first output format and sets output to its minimal resolution.
+     bool setupMinimalOutputFormat();
+-- 
+2.43.0
+

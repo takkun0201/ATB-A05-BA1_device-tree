@@ -1,0 +1,36 @@
+From bad279b24ea2a20a9a61b6995709363915936555 Mon Sep 17 00:00:00 2001
+From: takkun0201 <takkun0201@users.noreply.github.com>
+Date: Thu, 3 Dec 2026 16:16:06 +0900
+Subject: [PATCH] libion: open /dev/mtk_ion from the vendor variant
+
+The MediaTek legacy ION compat driver (ion_compat.ko) registers
+/dev/mtk_ion instead of /dev/ion, so AOSP's Codec2 C2AllocatorIon does not
+see a legacy ION device. Only the vendor libion (used by the stock camera
+HAL) opens it; the system variant keeps /dev/ion.
+
+Change-Id: I78a216f3d3155293801cb6b6ef1627cd038381c3
+---
+ ion.c | 6 +++++-
+ 1 file changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/ion.c b/ion.c
+index 5ae34ad..4a43f84 100644
+--- a/ion.c
++++ b/ion.c
+@@ -56,8 +56,12 @@ int ion_is_legacy(int fd) {
+ }
+ 
+ int ion_open() {
++#ifdef __ANDROID_VENDOR__
++    int fd = open("/dev/mtk_ion", O_RDONLY | O_CLOEXEC);
++#else
+     int fd = open("/dev/ion", O_RDONLY | O_CLOEXEC);
+-    if (fd < 0) ALOGE("open /dev/ion failed: %s", strerror(errno));
++#endif
++    if (fd < 0) ALOGE("open ion device failed: %s", strerror(errno));
+ 
+     return fd;
+ }
+-- 
+2.43.0
+

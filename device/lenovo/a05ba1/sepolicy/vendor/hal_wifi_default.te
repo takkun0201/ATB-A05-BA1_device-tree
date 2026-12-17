@@ -1,0 +1,5 @@
+# Allow Wi-Fi HAL to access WMT device
+allow hal_wifi_default wmt_wifi_device:chr_file rw_file_perms;
+allow hal_wifi_default stpwmt_device:chr_file rw_file_perms;
+allow hal_wifi_default wmtdetect_device:chr_file rw_file_perms;
+dontaudit hal_wifi_default self:capability sys_module;

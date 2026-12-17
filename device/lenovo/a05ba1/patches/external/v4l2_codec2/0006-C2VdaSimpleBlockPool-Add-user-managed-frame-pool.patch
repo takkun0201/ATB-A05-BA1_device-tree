@@ -1,0 +1,308 @@
+From 0f2cbb823843df81058772a8a1166d7125c24b49 Mon Sep 17 00:00:00 2001
+From: takkun0201 <takkun0201@users.noreply.github.com>
+Date: Tue, 1 Dec 2026 05:41:36 +0900
+Subject: [PATCH 6/9] C2VdaSimpleBlockPool: Add user managed frame pool
+
+Port of Rita mtk-android-14 commit 9906c0a to the Android 16 tree,
+where C2VdaBqBlockPool/C2VdaPooledBlockPool no longer exist and
+VideoFramePool fetches blocks generically.
+
+- add C2VdaSimpleBlockPool and the V4L2_SIMPLE_BUFFERPOOL allocator id
+- VideoFramePool: map simple-pool blocks to their id, pre-allocate the
+  fixed buffer set on Create(), add releaseFrame() to recycle a block
+
+(cherry picked from commit 9906c0a, adapted)
+Change-Id: If4685e48a2b9d9c5e35b6e6d3a2110c5b1e043f7
+---
+ components/VideoFramePool.cpp                 |  30 +++++
+ .../v4l2_codec2/components/VideoFramePool.h   |   4 +
+ plugin_store/Android.bp                       |   1 +
+ plugin_store/C2VdaSimpleBlockPool.cpp         | 108 ++++++++++++++++++
+ .../plugin_store/C2VdaSimpleBlockPool.h       |  58 ++++++++++
+ .../plugin_store/V4L2AllocatorId.h            |   1 +
+ 6 files changed, 202 insertions(+)
+ create mode 100644 plugin_store/C2VdaSimpleBlockPool.cpp
+ create mode 100644 plugin_store/include/v4l2_codec2/plugin_store/C2VdaSimpleBlockPool.h
+
+diff --git a/components/VideoFramePool.cpp b/components/VideoFramePool.cpp
+index 37d5f77..18cf839 100644
+--- a/components/VideoFramePool.cpp
++++ b/components/VideoFramePool.cpp
+@@ -20,6 +20,7 @@
+ #include <log/log.h>
+ 
+ #include <v4l2_codec2/common/VideoTypes.h>
++#include <v4l2_codec2/plugin_store/C2VdaSimpleBlockPool.h>
+ #include <v4l2_codec2/plugin_store/DmabufHelpers.h>
+ #include <v4l2_codec2/plugin_store/V4L2AllocatorId.h>
+ 
+@@ -34,6 +35,8 @@ std::optional<uint32_t> VideoFramePool::getBufferIdFromGraphicBlock(C2BlockPool&
+     ALOGV("%s() blockPool.getAllocatorId() = %u", __func__, blockPool.getAllocatorId());
+ 
+     switch (blockPool.getAllocatorId()) {
++    case V4L2AllocatorId::V4L2_SIMPLE_BUFFERPOOL:
++        return C2VdaSimpleBlockPool::getBufferIdFromGraphicBlock(block);
+     case V4L2AllocatorId::SECURE_GRAPHIC:
+         FALLTHROUGH;
+     case C2PlatformAllocatorStore::BUFFERQUEUE: {
+@@ -81,6 +84,19 @@ std::unique_ptr<VideoFramePool> VideoFramePool::Create(
+     }
+     const C2MemoryUsage memoryUsage(usage);
+ 
++    // The converter's internal pool hands out a fixed set of blocks which are
++    // recycled with releaseFrame(), so they have to be allocated up front.
++    if (blockPool->getAllocatorId() == V4L2AllocatorId::V4L2_SIMPLE_BUFFERPOOL) {
++        auto* simplePool = static_cast<C2VdaSimpleBlockPool*>(blockPool.get());
++        if (simplePool->requestNewBufferSet(static_cast<int32_t>(numBuffers), size.width,
++                                            size.height, static_cast<uint32_t>(pixelFormat),
++                                            memoryUsage) != C2_OK) {
++            ALOGE("%s(): failed to allocate %zu buffers for the simple pool", __func__,
++                  numBuffers);
++            return nullptr;
++        }
++    }
++
+     std::unique_ptr<VideoFramePool> pool =
+             ::base::WrapUnique(new VideoFramePool(std::move(blockPool), numBuffers, size,
+                                                   pixelFormat, memoryUsage, std::move(taskRunner)));
+@@ -149,6 +165,20 @@ bool VideoFramePool::shouldDropBuffer(uint32_t bufferId) {
+     return true;
+ }
+ 
++c2_status_t VideoFramePool::releaseFrame(std::unique_ptr<VideoFrame> frame) {
++    ALOGV("%s()", __func__);
++    ALOG_ASSERT(mClientTaskRunner->RunsTasksInCurrentSequence());
++
++    if (!frame || mBlockPool->getAllocatorId() != V4L2AllocatorId::V4L2_SIMPLE_BUFFERPOOL) {
++        return C2_BAD_VALUE;
++    }
++    auto* pool = static_cast<C2VdaSimpleBlockPool*>(mBlockPool.get());
++    std::optional<uint32_t> bufferId =
++            C2VdaSimpleBlockPool::getBufferIdFromGraphicBlock(frame->getGraphicBlock());
++    if (!bufferId) return C2_BAD_VALUE;
++    return pool->returnBuffer(*bufferId);
++}
++
+ bool VideoFramePool::getVideoFrame(GetVideoFrameCB cb) {
+     ALOGV("%s()", __func__);
+     ALOG_ASSERT(mClientTaskRunner->RunsTasksInCurrentSequence());
+diff --git a/components/include/v4l2_codec2/components/VideoFramePool.h b/components/include/v4l2_codec2/components/VideoFramePool.h
+index 6bebc37..5f2d486 100644
+--- a/components/include/v4l2_codec2/components/VideoFramePool.h
++++ b/components/include/v4l2_codec2/components/VideoFramePool.h
+@@ -42,6 +42,10 @@ public:
+     // be dropped directly.
+     bool getVideoFrame(GetVideoFrameCB cb);
+ 
++    // Return a frame to the pool. Only meaningful for the converter's internal
++    // V4L2_SIMPLE_BUFFERPOOL, whose blocks are recycled explicitly.
++    c2_status_t releaseFrame(std::unique_ptr<VideoFrame> frame);
++
+ private:
+     // |blockPool| is the C2BlockPool that we fetch graphic blocks from.
+     // |maxBufferCount| maximum number of buffer that should should provide to client
+diff --git a/plugin_store/Android.bp b/plugin_store/Android.bp
+index 4eeb52d..eefae06 100644
+--- a/plugin_store/Android.bp
++++ b/plugin_store/Android.bp
+@@ -16,6 +16,7 @@ cc_library_shared {
+     ],
+ 
+     srcs: [
++        "C2VdaSimpleBlockPool.cpp",
+         "DmabufHelpers.cpp",
+         "V4L2PluginStore.cpp",
+         "VendorAllocatorLoader.cpp",
+diff --git a/plugin_store/C2VdaSimpleBlockPool.cpp b/plugin_store/C2VdaSimpleBlockPool.cpp
+new file mode 100644
+index 0000000..488c217
+--- /dev/null
++++ b/plugin_store/C2VdaSimpleBlockPool.cpp
+@@ -0,0 +1,108 @@
++// Copyright 2025 BayLibre. All rights reserved.
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++//#define LOG_NDEBUG 0
++#define LOG_TAG "C2VdaSimpleBlockPool"
++
++#include <algorithm>
++#include <mutex>
++
++#include <v4l2_codec2/plugin_store/C2VdaSimpleBlockPool.h>
++
++#include <time.h>
++
++#include <C2BlockInternal.h>
++#include <log/log.h>
++
++namespace android {
++
++// static
++std::optional<uint32_t> C2VdaSimpleBlockPool::getBufferIdFromGraphicBlock(const C2Block2D& block) {
++    ALOGV("%s()", __func__);
++    // We can use handle fd as a ID cause this is unique for the block
++    const C2Handle* const h = block.handle();
++    return static_cast<uint32_t>(h->data[0]);
++}
++
++c2_status_t C2VdaSimpleBlockPool::fetchGraphicBlock(uint32_t width, uint32_t height,
++                                                uint32_t format, C2MemoryUsage usage,
++                                                std::shared_ptr<C2GraphicBlock>* block) {
++    ALOG_ASSERT(block != nullptr);
++    ALOGV("%s()", __func__);
++    c2_status_t status;
++    std::lock_guard<std::mutex> lock(mMutex);
++
++    if (!mAvailableQueue.empty()) {
++        BlockWithId* blk = mAvailableQueue.front();
++        std::shared_ptr<C2GraphicBlock> outputBlock = blk->mBlock;
++        *block = std::move(outputBlock);
++        mAvailableQueue.pop();
++        ALOGV("fetched buffer id %u remaining count %zu / %zu", blk->mId.value(), mAvailableQueue.size(), mBufferCount);
++        return C2_OK;
++    }
++
++    ALOGV("No buffer could be recycled now, wait for another try...");
++    return C2_TIMED_OUT;
++}
++
++c2_status_t C2VdaSimpleBlockPool::requestNewBufferSet(int32_t bufferCount, uint32_t width, uint32_t height,
++                                                     uint32_t format, C2MemoryUsage usage) {
++    ALOGV("%s() bufferCount %d", __func__, bufferCount);
++    if (bufferCount <= 0) {
++        ALOGE("Invalid requested buffer count = %d", bufferCount);
++        return C2_BAD_VALUE;
++    }
++    c2_status_t status;
++
++
++    std::lock_guard<std::mutex> lock(mMutex);
++    if (!mBuffers.empty()) mBuffers.clear();
++    for (; !mAvailableQueue.empty(); mAvailableQueue.pop());
++
++
++    for (int i = 0; i < bufferCount; i++) {
++        std::shared_ptr<C2GraphicBlock> newBlock;
++        status = C2BasicGraphicBlockPool::fetchGraphicBlock(width, height,
++                                          static_cast<uint32_t>(format),
++                                          usage, &newBlock);
++        if (status != C2_OK) {
++            ALOGE("Failed to fetch graphic block (err=%d)", status);
++            return status;
++        }
++
++
++        mBuffers.emplace_back(new BlockWithId(std::move(newBlock)));
++        mAvailableQueue.push(mBuffers.back().get());
++    }
++
++    mBufferCount = mBuffers.size();
++
++    return C2_OK;
++}
++
++c2_status_t C2VdaSimpleBlockPool::returnBuffer(uint32_t id) {
++    ALOGV("XXX %s()", __func__);
++
++    std::lock_guard<std::mutex> lock(mMutex);
++    auto it = std::find_if(mBuffers.begin(), mBuffers.end(),
++                             [id](const std::unique_ptr<BlockWithId>& be) {
++                                 return be->mId == id;
++                             });
++    if (it == mBuffers.end()) {
++        ALOGE("Failed to find graphic block id: %d", id);
++        return C2_BAD_INDEX;
++    }
++
++    if ((*it)->mBlock) {
++        mAvailableQueue.push(it->get());
++        ALOGV("enqueue buffer id %u remaining count %zu / %zu", (*it)->mId.value(), mAvailableQueue.size(), mBufferCount);
++    }
++
++    return C2_OK;
++}
++
++C2VdaSimpleBlockPool::C2VdaSimpleBlockPool(const std::shared_ptr<C2Allocator>& allocator)
++    : C2BasicGraphicBlockPool(allocator) {}
++
++}  // namespace android
+diff --git a/plugin_store/include/v4l2_codec2/plugin_store/C2VdaSimpleBlockPool.h b/plugin_store/include/v4l2_codec2/plugin_store/C2VdaSimpleBlockPool.h
+new file mode 100644
+index 0000000..4bb4ee6
+--- /dev/null
++++ b/plugin_store/include/v4l2_codec2/plugin_store/C2VdaSimpleBlockPool.h
+@@ -0,0 +1,58 @@
++// Copyright 2025 BayLibre. All rights reserved.
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef ANDROID_V4L2_CODEC2_PLUGIN_STORE_C2_VDA_BASIC_BLOCK_POOL_H
++#define ANDROID_V4L2_CODEC2_PLUGIN_STORE_C2_VDA_BASIC_BLOCK_POOL_H
++
++#include <memory>
++#include <mutex>
++#include <optional>
++#include <queue>
++#include <vector>
++
++#include <C2Buffer.h>
++#include <C2BufferPriv.h>
++#include <C2PlatformSupport.h>
++#include <android-base/thread_annotations.h>
++
++namespace android {
++
++class C2VdaSimpleBlockPool : public C2BasicGraphicBlockPool {
++public:
++    //using C2BlockPool::C2BlockPool;
++    //
++    C2VdaSimpleBlockPool(const std::shared_ptr<C2Allocator>& allocator);
++
++    ~C2VdaSimpleBlockPool() override = default;
++
++    static std::optional<uint32_t> getBufferIdFromGraphicBlock(const C2Block2D& block);
++
++    c2_status_t requestNewBufferSet(int32_t bufferCount, uint32_t width, uint32_t height,
++                                    uint32_t format, C2MemoryUsage usage);
++
++    c2_status_t fetchGraphicBlock(uint32_t width, uint32_t height, uint32_t format,
++                                  C2MemoryUsage usage,
++                                  std::shared_ptr<C2GraphicBlock>* block /* nonnull */) override;
++
++    c2_status_t returnBuffer(uint32_t id);
++
++private:
++    struct BlockWithId {
++        BlockWithId(std::shared_ptr<C2GraphicBlock> block) {
++            mId = getBufferIdFromGraphicBlock(*block);
++            mBlock = std::move(block);
++        }
++
++        std::shared_ptr<C2GraphicBlock> mBlock;
++        std::optional<uint32_t> mId;
++    };
++
++    std::mutex mMutex;
++    size_t mBufferCount GUARDED_BY(mMutex){0};
++    std::vector<std::unique_ptr<BlockWithId>> mBuffers GUARDED_BY(mMutex);
++    std::queue<BlockWithId*> mAvailableQueue GUARDED_BY(mMutex);
++};
++
++}  // namespace android
++#endif  // ANDROID_V4L2_CODEC2_PLUGIN_STORE_C2_VDA_BASIC_BLOCK_POOL_H
+diff --git a/plugin_store/include/v4l2_codec2/plugin_store/V4L2AllocatorId.h b/plugin_store/include/v4l2_codec2/plugin_store/V4L2AllocatorId.h
+index 2353076..b62b4e3 100644
+--- a/plugin_store/include/v4l2_codec2/plugin_store/V4L2AllocatorId.h
++++ b/plugin_store/include/v4l2_codec2/plugin_store/V4L2AllocatorId.h
+@@ -14,6 +14,7 @@ namespace V4L2AllocatorId {
+ enum : C2AllocatorStore::id_t {
+     SECURE_LINEAR = C2PlatformAllocatorStore::PLATFORM_END,
+     SECURE_GRAPHIC,
++    V4L2_SIMPLE_BUFFERPOOL,
+ };
+ 
+ }  // namespace V4L2AllocatorId
+-- 
+2.43.0
+

@@ -1,0 +1,11 @@
+ro.vendor.mtk_config_max_dram_size    u:object_r:vendor_mtk_prop:s0
+ro.vendor.mediatek.platform           u:object_r:vendor_mtk_prop:s0
+ro.vendor.gpu.aux.enabled             u:object_r:vendor_mtk_prop:s0
+# Mali/gralloc props read from app and system processes
+vendor.mali.                          u:object_r:vendor_mali_prop:s0
+ro.vendor.arm.                        u:object_r:vendor_mali_prop:s0
+vendor.arm.                           u:object_r:vendor_mali_prop:s0
+vendor.gralloc.                       u:object_r:vendor_mali_prop:s0
+# connsys
+persist.vendor.connsys.               u:object_r:vendor_connsys_prop:s0
+vendor.connsys.                       u:object_r:vendor_connsys_prop:s0

@@ -1,0 +1,1579 @@
+// Stock Android 9 (VNDK 28) MediaTek camera HAL from ~/stockvendor/out, installed as-is.
+// camerahalserver, libmtkcam_stdutils, vendor.mediatek.hardware.camera.*@1.0 and
+// vendor.mediatek.hardware.{power@1.1,power@2.0,pq@2.0} carry an extra
+// NEEDED on the camshim libraries (patchelf --add-needed, see ../../camshim).
+
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+cc_prebuilt_binary {
+    name: "camerahalserver",
+    vendor: true,
+    srcs: ["bin/hw/camerahalserver"],
+    relative_install_path: "hw",
+    // AOSP HIDL/libs the stock HAL needs; listed here so the vendor variants get built.
+    shared_libs: [
+        "android.hardware.camera.provider@2.4",
+        "android.hardware.camera.device@1.0",
+        "android.hardware.camera.device@3.2",
+        "android.hardware.camera.device@3.3",
+        "android.hardware.camera.device@3.4",
+        "android.hardware.camera.common@1.0",
+        "android.hardware.power@1.0",
+        "android.hardware.power@1.1",
+        "android.hardware.power@1.2",
+        "android.hidl.allocator@1.0",
+        "android.frameworks.sensorservice@1.0",
+        "libcamera_metadata",
+        "libexif",
+        "libjpeg",
+        "libyuv",
+    ],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_binary {
+    name: "nvram_daemon",
+    vendor: true,
+    srcs: ["bin/nvram_daemon"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "camera.device@1.0-impl",
+    vendor: true,
+    srcs: ["lib64/camera.device@1.0-impl.so"],
+    prefer: true,
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "camera.device@3.2-impl",
+    vendor: true,
+    srcs: ["lib64/camera.device@3.2-impl.so"],
+    prefer: true,
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "camera.device@3.3-impl",
+    vendor: true,
+    srcs: ["lib64/camera.device@3.3-impl.so"],
+    prefer: true,
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "camera.device@3.4-external-impl",
+    vendor: true,
+    srcs: ["lib64/camera.device@3.4-external-impl.so"],
+    prefer: true,
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "camera.device@3.4-impl",
+    vendor: true,
+    srcs: ["lib64/camera.device@3.4-impl.so"],
+    prefer: true,
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "gc5035_mipi_front_raw_IdxMgr",
+    vendor: true,
+    srcs: ["lib64/gc5035_mipi_front_raw_IdxMgr.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "gc5035_mipi_front_raw_tuning",
+    vendor: true,
+    srcs: ["lib64/gc5035_mipi_front_raw_tuning.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "gc5035_mipi_raw_IdxMgr",
+    vendor: true,
+    srcs: ["lib64/gc5035_mipi_raw_IdxMgr.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "gc5035_mipi_raw_tuning",
+    vendor: true,
+    srcs: ["lib64/gc5035_mipi_raw_tuning.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "hi556_mipi_raw_front_IdxMgr",
+    vendor: true,
+    srcs: ["lib64/hi556_mipi_raw_front_IdxMgr.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "hi556_mipi_raw_front_tuning",
+    vendor: true,
+    srcs: ["lib64/hi556_mipi_raw_front_tuning.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "hi556_mipi_raw_rear_IdxMgr",
+    vendor: true,
+    srcs: ["lib64/hi556_mipi_raw_rear_IdxMgr.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "hi556_mipi_raw_rear_tuning",
+    vendor: true,
+    srcs: ["lib64/hi556_mipi_raw_rear_tuning.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "android.hardware.camera.provider@2.4-impl-mediatek",
+    vendor: true,
+    srcs: ["lib64/hw/android.hardware.camera.provider@2.4-impl-mediatek.so"],
+    relative_install_path: "hw",
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "android.hardware.camera.provider@2.4-impl",
+    vendor: true,
+    srcs: ["lib64/hw/android.hardware.camera.provider@2.4-impl.so"],
+    relative_install_path: "hw",
+    prefer: true,
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "vendor.mediatek.hardware.camera.ccap@1.0-impl",
+    vendor: true,
+    srcs: ["lib64/hw/vendor.mediatek.hardware.camera.ccap@1.0-impl.so"],
+    relative_install_path: "hw",
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "vendor.mediatek.hardware.camera.security@1.0-impl",
+    vendor: true,
+    srcs: ["lib64/hw/vendor.mediatek.hardware.camera.security@1.0-impl.so"],
+    relative_install_path: "hw",
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "lib3a.ae.core",
+    vendor: true,
+    srcs: ["lib64/lib3a.ae.core.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "lib3a.ae",
+    vendor: true,
+    srcs: ["lib64/lib3a.ae.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "lib3a.af.core",
+    vendor: true,
+    srcs: ["lib64/lib3a.af.core.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "lib3a.af",
+    vendor: true,
+    srcs: ["lib64/lib3a.af.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "lib3a.awb.core",
+    vendor: true,
+    srcs: ["lib64/lib3a.awb.core.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "lib3a.awb",
+    vendor: true,
+    srcs: ["lib64/lib3a.awb.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "lib3a.flash",
+    vendor: true,
+    srcs: ["lib64/lib3a.flash.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "lib3a.log",
+    vendor: true,
+    srcs: ["lib64/lib3a.log.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libJpgEncPipe",
+    vendor: true,
+    srcs: ["lib64/libJpgEncPipe.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libSonyIMX230PdafLibrary",
+    vendor: true,
+    srcs: ["lib64/libSonyIMX230PdafLibrary.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libSonyIMX230PdafLibraryWrapper",
+    vendor: true,
+    srcs: ["lib64/libSonyIMX230PdafLibraryWrapper.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libSonyIMX338PdafLibrary",
+    vendor: true,
+    srcs: ["lib64/libSonyIMX338PdafLibrary.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libSonyIMX338PdafLibraryWrapper",
+    vendor: true,
+    srcs: ["lib64/libSonyIMX338PdafLibraryWrapper.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libSonyIMX386PdafLibrary",
+    vendor: true,
+    srcs: ["lib64/libSonyIMX386PdafLibrary.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libSonyIMX386PdafLibraryWrapper",
+    vendor: true,
+    srcs: ["lib64/libSonyIMX386PdafLibraryWrapper.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libSonyIMX519PdafLibrary",
+    vendor: true,
+    srcs: ["lib64/libSonyIMX519PdafLibrary.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libSonyIMX519PdafLibraryWrapper",
+    vendor: true,
+    srcs: ["lib64/libSonyIMX519PdafLibraryWrapper.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libaedv",
+    vendor: true,
+    srcs: ["lib64/libaedv.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libbwc",
+    vendor: true,
+    srcs: ["lib64/libbwc.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libcam.feature_utils",
+    vendor: true,
+    srcs: ["lib64/libcam.feature_utils.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libcam.hal3a.cctsvr",
+    vendor: true,
+    srcs: ["lib64/libcam.hal3a.cctsvr.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libcam.hal3a.log",
+    vendor: true,
+    srcs: ["lib64/libcam.hal3a.log.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libcam.hal3a.v3.dng",
+    vendor: true,
+    srcs: ["lib64/libcam.hal3a.v3.dng.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libcam.hal3a.v3.lsctbl",
+    vendor: true,
+    srcs: ["lib64/libcam.hal3a.v3.lsctbl.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libcam.hal3a.v3.nvram",
+    vendor: true,
+    srcs: ["lib64/libcam.hal3a.v3.nvram.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libcam.hal3a.v3",
+    vendor: true,
+    srcs: ["lib64/libcam.hal3a.v3.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libcam.halisp",
+    vendor: true,
+    srcs: ["lib64/libcam.halisp.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libcam.halsensor",
+    vendor: true,
+    srcs: ["lib64/libcam.halsensor.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libcam.iopipe",
+    vendor: true,
+    srcs: ["lib64/libcam.iopipe.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libcam.pdtblgen",
+    vendor: true,
+    srcs: ["lib64/libcam.pdtblgen.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libcam.utils.sensorprovider",
+    vendor: true,
+    srcs: ["lib64/libcam.utils.sensorprovider.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libcam.vhdr",
+    vendor: true,
+    srcs: ["lib64/libcam.vhdr.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libcam3a_imem",
+    vendor: true,
+    srcs: ["lib64/libcam3a_imem.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libcamalgo.asd",
+    vendor: true,
+    srcs: ["lib64/libcamalgo.asd.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libcamalgo.dngop",
+    vendor: true,
+    srcs: ["lib64/libcamalgo.dngop.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libcamalgo.eis",
+    vendor: true,
+    srcs: ["lib64/libcamalgo.eis.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libcamalgo.fdft",
+    vendor: true,
+    srcs: ["lib64/libcamalgo.fdft.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libcamalgo.fsc",
+    vendor: true,
+    srcs: ["lib64/libcamalgo.fsc.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libcamalgo.hdr",
+    vendor: true,
+    srcs: ["lib64/libcamalgo.hdr.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libcamalgo.ispfeature",
+    vendor: true,
+    srcs: ["lib64/libcamalgo.ispfeature.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libcamalgo.lsc",
+    vendor: true,
+    srcs: ["lib64/libcamalgo.lsc.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libcamalgo.nr",
+    vendor: true,
+    srcs: ["lib64/libcamalgo.nr.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libcamalgo",
+    vendor: true,
+    srcs: ["lib64/libcamalgo.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libcamalgo.utility",
+    vendor: true,
+    srcs: ["lib64/libcamalgo.utility.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libcamalgo.warp",
+    vendor: true,
+    srcs: ["lib64/libcamalgo.warp.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libcamdrv",
+    vendor: true,
+    srcs: ["lib64/libcamdrv.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libcamdrv_tuning_mgr",
+    vendor: true,
+    srcs: ["lib64/libcamdrv_tuning_mgr.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libcameracustom.eis",
+    vendor: true,
+    srcs: ["lib64/libcameracustom.eis.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libcameracustom",
+    vendor: true,
+    srcs: ["lib64/libcameracustom.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libcustom_nvram",
+    vendor: true,
+    srcs: ["lib64/libcustom_nvram.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libdpframework",
+    vendor: true,
+    srcs: ["lib64/libdpframework.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libeffecthal.base",
+    vendor: true,
+    srcs: ["lib64/libeffecthal.base.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libfeature.face",
+    vendor: true,
+    srcs: ["lib64/libfeature.face.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libfeature.stereo.provider",
+    vendor: true,
+    srcs: ["lib64/libfeature.stereo.provider.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libfeature_3dnr",
+    vendor: true,
+    srcs: ["lib64/libfeature_3dnr.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libfeature_eis",
+    vendor: true,
+    srcs: ["lib64/libfeature_eis.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libfeature_fsc",
+    vendor: true,
+    srcs: ["lib64/libfeature_fsc.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libfeature_lmv",
+    vendor: true,
+    srcs: ["lib64/libfeature_lmv.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libfeature_rss",
+    vendor: true,
+    srcs: ["lib64/libfeature_rss.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libfile_op",
+    vendor: true,
+    srcs: ["lib64/libfile_op.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libhdrproc",
+    vendor: true,
+    srcs: ["lib64/libhdrproc.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libhwm",
+    vendor: true,
+    srcs: ["lib64/libhwm.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libimageio",
+    vendor: true,
+    srcs: ["lib64/libimageio.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libimageio_plat_drv",
+    vendor: true,
+    srcs: ["lib64/libimageio_plat_drv.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libimageio_plat_pipe",
+    vendor: true,
+    srcs: ["lib64/libimageio_plat_pipe.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libion_mtk",
+    vendor: true,
+    srcs: ["lib64/libion_mtk.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libion_ulit",
+    vendor: true,
+    srcs: ["lib64/libion_ulit.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libjpeg-alpha_vendor",
+    vendor: true,
+    srcs: ["lib64/libjpeg-alpha_vendor.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libm4u",
+    vendor: true,
+    srcs: ["lib64/libm4u.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libmtk_drvb",
+    vendor: true,
+    srcs: ["lib64/libmtk_drvb.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libmtkcam.eventcallback",
+    vendor: true,
+    srcs: ["lib64/libmtkcam.eventcallback.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libmtkcam.featurepipe.capture",
+    vendor: true,
+    srcs: ["lib64/libmtkcam.featurepipe.capture.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libmtkcam.featurepipe.streaming",
+    vendor: true,
+    srcs: ["lib64/libmtkcam.featurepipe.streaming.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libmtkcam.featurepipe.vsdof_util",
+    vendor: true,
+    srcs: ["lib64/libmtkcam.featurepipe.vsdof_util.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libmtkcam.logicalmodule",
+    vendor: true,
+    srcs: ["lib64/libmtkcam.logicalmodule.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libmtkcam_3rdparty.core",
+    vendor: true,
+    srcs: ["lib64/libmtkcam_3rdparty.core.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libmtkcam_3rdparty.customer",
+    vendor: true,
+    srcs: ["lib64/libmtkcam_3rdparty.customer.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libmtkcam_3rdparty.mtk",
+    vendor: true,
+    srcs: ["lib64/libmtkcam_3rdparty.mtk.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libmtkcam_3rdparty",
+    vendor: true,
+    srcs: ["lib64/libmtkcam_3rdparty.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libmtkcam_debugutils",
+    vendor: true,
+    srcs: ["lib64/libmtkcam_debugutils.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libmtkcam_device3",
+    vendor: true,
+    srcs: ["lib64/libmtkcam_device3.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libmtkcam_device3_app",
+    vendor: true,
+    srcs: ["lib64/libmtkcam_device3_app.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libmtkcam_exif",
+    vendor: true,
+    srcs: ["lib64/libmtkcam_exif.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libmtkcam_fdvt",
+    vendor: true,
+    srcs: ["lib64/libmtkcam_fdvt.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libmtkcam_featurepolicy",
+    vendor: true,
+    srcs: ["lib64/libmtkcam_featurepolicy.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libmtkcam_fwkutils",
+    vendor: true,
+    srcs: ["lib64/libmtkcam_fwkutils.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libmtkcam_grallocutils",
+    vendor: true,
+    srcs: ["lib64/libmtkcam_grallocutils.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libmtkcam_hwnode",
+    vendor: true,
+    srcs: ["lib64/libmtkcam_hwnode.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libmtkcam_hwutils",
+    vendor: true,
+    srcs: ["lib64/libmtkcam_hwutils.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libmtkcam_imem",
+    vendor: true,
+    srcs: ["lib64/libmtkcam_imem.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libmtkcam_imgbuf",
+    vendor: true,
+    srcs: ["lib64/libmtkcam_imgbuf.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libmtkcam_metadata",
+    vendor: true,
+    srcs: ["lib64/libmtkcam_metadata.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libmtkcam_metastore",
+    vendor: true,
+    srcs: ["lib64/libmtkcam_metastore.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libmtkcam_modulefactory_aaa",
+    vendor: true,
+    srcs: ["lib64/libmtkcam_modulefactory_aaa.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libmtkcam_modulefactory_custom",
+    vendor: true,
+    srcs: ["lib64/libmtkcam_modulefactory_custom.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libmtkcam_modulefactory_drv",
+    vendor: true,
+    srcs: ["lib64/libmtkcam_modulefactory_drv.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libmtkcam_modulefactory_feature",
+    vendor: true,
+    srcs: ["lib64/libmtkcam_modulefactory_feature.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libmtkcam_modulefactory_utils",
+    vendor: true,
+    srcs: ["lib64/libmtkcam_modulefactory_utils.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libmtkcam_modulehelper",
+    vendor: true,
+    srcs: ["lib64/libmtkcam_modulehelper.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libmtkcam_pipeline",
+    vendor: true,
+    srcs: ["lib64/libmtkcam_pipeline.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libmtkcam_pipelinemodel",
+    vendor: true,
+    srcs: ["lib64/libmtkcam_pipelinemodel.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libmtkcam_pipelinemodel_adapter",
+    vendor: true,
+    srcs: ["lib64/libmtkcam_pipelinemodel_adapter.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libmtkcam_pipelinemodel_capture",
+    vendor: true,
+    srcs: ["lib64/libmtkcam_pipelinemodel_capture.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libmtkcam_pipelinemodel_hbc",
+    vendor: true,
+    srcs: ["lib64/libmtkcam_pipelinemodel_hbc.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libmtkcam_pipelinemodel_session",
+    vendor: true,
+    srcs: ["lib64/libmtkcam_pipelinemodel_session.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libmtkcam_pipelinemodel_utils",
+    vendor: true,
+    srcs: ["lib64/libmtkcam_pipelinemodel_utils.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libmtkcam_pipelinemodel_zsl",
+    vendor: true,
+    srcs: ["lib64/libmtkcam_pipelinemodel_zsl.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libmtkcam_pipelinepolicy",
+    vendor: true,
+    srcs: ["lib64/libmtkcam_pipelinepolicy.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libmtkcam_rsc",
+    vendor: true,
+    srcs: ["lib64/libmtkcam_rsc.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libmtkcam_security",
+    vendor: true,
+    srcs: ["lib64/libmtkcam_security.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libmtkcam_stdutils",
+    vendor: true,
+    srcs: ["lib64/libmtkcam_stdutils.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libmtkcam_streamutils",
+    vendor: true,
+    srcs: ["lib64/libmtkcam_streamutils.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libmtkcam_sysutils",
+    vendor: true,
+    srcs: ["lib64/libmtkcam_sysutils.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libmtkcam_tsf",
+    vendor: true,
+    srcs: ["lib64/libmtkcam_tsf.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libmtkcam_tuning_utils",
+    vendor: true,
+    srcs: ["lib64/libmtkcam_tuning_utils.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libmtkcam_ulog",
+    vendor: true,
+    srcs: ["lib64/libmtkcam_ulog.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libnvram",
+    vendor: true,
+    srcs: ["lib64/libnvram.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libnvram_daemon_callback",
+    vendor: true,
+    srcs: ["lib64/libnvram_daemon_callback.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libnvram_platform",
+    vendor: true,
+    srcs: ["lib64/libnvram_platform.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libnvram_sec",
+    vendor: true,
+    srcs: ["lib64/libnvram_sec.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libnvramagentclient",
+    vendor: true,
+    srcs: ["lib64/libnvramagentclient.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libpq_prot",
+    vendor: true,
+    srcs: ["lib64/libpq_prot.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libsensorndkbridge",
+    vendor: true,
+    srcs: ["lib64/libsensorndkbridge.so"],
+    prefer: true,
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "libstereoinfoaccessor_vsdof",
+    vendor: true,
+    srcs: ["lib64/libstereoinfoaccessor_vsdof.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "ov5675_mipi_front_raw_IdxMgr",
+    vendor: true,
+    srcs: ["lib64/ov5675_mipi_front_raw_IdxMgr.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "ov5675_mipi_front_raw_tuning",
+    vendor: true,
+    srcs: ["lib64/ov5675_mipi_front_raw_tuning.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "ov5675_mipi_raw_IdxMgr",
+    vendor: true,
+    srcs: ["lib64/ov5675_mipi_raw_IdxMgr.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "ov5675_mipi_raw_tuning",
+    vendor: true,
+    srcs: ["lib64/ov5675_mipi_raw_tuning.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "vendor.mediatek.hardware.camera.ccap@1.0",
+    vendor: true,
+    srcs: ["lib64/vendor.mediatek.hardware.camera.ccap@1.0.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "vendor.mediatek.hardware.camera.frhandler@1.0",
+    vendor: true,
+    srcs: ["lib64/vendor.mediatek.hardware.camera.frhandler@1.0.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "vendor.mediatek.hardware.camera.lomoeffect@1.0",
+    vendor: true,
+    srcs: ["lib64/vendor.mediatek.hardware.camera.lomoeffect@1.0.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "vendor.mediatek.hardware.camera.security@1.0",
+    vendor: true,
+    srcs: ["lib64/vendor.mediatek.hardware.camera.security@1.0.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "vendor.mediatek.hardware.power@1.1",
+    vendor: true,
+    srcs: ["lib64/vendor.mediatek.hardware.power@1.1.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "vendor.mediatek.hardware.power@2.0",
+    vendor: true,
+    srcs: ["lib64/vendor.mediatek.hardware.power@2.0.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+
+cc_prebuilt_library_shared {
+    name: "vendor.mediatek.hardware.pq@2.0",
+    vendor: true,
+    srcs: ["lib64/vendor.mediatek.hardware.pq@2.0.so"],
+    check_elf_files: false,
+    strip: {
+        none: true,
+    },
+}
+

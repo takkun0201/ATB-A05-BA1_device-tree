@@ -1,0 +1,7 @@
+// LD_PRELOAD shim for vpud.mt8365: enlarge the VENC register mmap.
+cc_library_shared {
+    name: "libvpud_mmapfix",
+    vendor: true,
+    srcs: ["vpud_mmapfix.c"],
+    cflags: ["-Wall", "-Werror"],
+}

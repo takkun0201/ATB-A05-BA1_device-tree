@@ -1,0 +1,2 @@
+options focaltech_ft8205 async_probe=1
+options novatek_nt36xxx async_probe=1

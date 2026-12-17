@@ -1,0 +1,24 @@
+reset.ko:
+mtk-pmic-wrap.ko:
+mtk-smi.ko:
+mtk-infracfg.ko:
+mtk_iommu.ko:
+pinctrl-mt8365.ko: pinctrl-mtk-common.ko mtk-eint.ko
+clk-gate.ko:
+pinctrl-mtk-common.ko: mtk-eint.ko
+clk-mtk.ko: reset.ko clk-gate.ko clk-mux.ko
+mtk-pm-domains.ko:
+mtk-eint.ko:
+mtk_wdt.ko:
+clk-pll.ko:
+clk-mt8365-apmixedsys.ko: clk-pll.ko clk-mtk.ko reset.ko clk-gate.ko clk-mux.ko
+clk-mt8365.ko: clk-mtk.ko reset.ko clk-gate.ko clk-mux.ko
+mt6357-regulator.ko:
+clk-mux.ko:
+8250_mtk.ko:
+cqhci.ko:
+mt6397.ko:
+clk-mt8365-mm.ko: clk-mtk.ko reset.ko clk-gate.ko clk-mux.ko
+irq-mtk-sysirq.ko:
+mtk-sd.ko: cqhci.ko
+panel-a05ba-wuxga.ko:

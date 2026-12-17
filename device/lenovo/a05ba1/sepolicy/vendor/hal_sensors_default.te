@@ -1,0 +1,6 @@
+# Allow sensor HAL to access sensor devices
+allow hal_sensors_default sensor_device:chr_file rw_file_perms;
+allow hal_sensors_default sysfs_iio:dir r_dir_perms;
+allow hal_sensors_default sysfs_iio:file rw_file_perms;
+allow hal_sensors_default sysfs_iio:lnk_file read;
+binder_call(hal_sensors_default, system_server)

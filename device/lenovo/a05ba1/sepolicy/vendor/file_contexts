@@ -1,0 +1,73 @@
+# TAB-A05-BA1 vendor file_contexts
+/dev/wmtWifi                u:object_r:wmt_wifi_device:s0
+/dev/stpwmt                 u:object_r:stpwmt_device:s0
+/dev/wmtdetect              u:object_r:wmtdetect_device:s0
+/dev/hwmsensor              u:object_r:sensor_device:s0
+/dev/gsensor                u:object_r:sensor_device:s0
+/dev/als_ps                 u:object_r:sensor_device:s0
+
+# GPU
+/dev/mali0                  u:object_r:gpu_device:s0
+/sys/devices/platform/13040000\.mali(/.*)?   u:object_r:sysfs_gpu:s0
+
+# Display
+/sys/devices/platform/14014000\.dsi(/.*)?    u:object_r:sysfs_display:s0
+
+# FRP (PersistentDataBlockService)
+/dev/block/by-name/frp                                   u:object_r:frp_block_device:s0
+/dev/block/platform/soc/11230000\.mmc/by-name/frp        u:object_r:frp_block_device:s0
+
+# Partitions by name (cache / para / userdata)
+/dev/block/by-name/cache                                 u:object_r:cache_block_device:s0
+/dev/block/platform/soc/11230000\.mmc/by-name/cache      u:object_r:cache_block_device:s0
+/dev/block/by-name/para                                  u:object_r:misc_block_device:s0
+/dev/block/platform/soc/11230000\.mmc/by-name/para       u:object_r:misc_block_device:s0
+/dev/block/by-name/userdata                              u:object_r:userdata_block_device:s0
+/dev/block/platform/soc/11230000\.mmc/by-name/userdata   u:object_r:userdata_block_device:s0
+
+# Connectivity
+/vendor/bin/wmt_launcher         u:object_r:wmt_launcher_exec:s0
+/vendor/bin/a05_radio_init       u:object_r:a05_radio_init_exec:s0
+
+# drm_hwcomposer (AOSP only labels composer3-service.example)
+/vendor/bin/hw/android\.hardware\.composer\.hwc3-service\.drm    u:object_r:hal_graphics_composer_default_exec:s0
+
+# Lights (A14 prebuilt; AOSP only labels lights-service.example)
+/vendor/bin/hw/android\.hardware\.lights-service u:object_r:hal_light_default_exec:s0
+
+# Media
+/vendor/bin/vpud\.mt8365         u:object_r:vpud_exec:s0
+/vendor/bin/hw/mdpd              u:object_r:mdpd_exec:s0
+/dev/vcu[0-9]*                   u:object_r:mtk_vcu_device:s0
+
+# Codec2 V4L2 HAL (external/v4l2_codec2; /dev/video* is video_device from AOSP)
+/vendor/bin/hw/android\.hardware\.media\.c2@1\.2-service-v4l2(-64)?    u:object_r:mediacodec_exec:s0
+
+# Stock MediaTek camera HAL / nvram (init needs a domain transition to start them)
+/vendor/bin/hw/camerahalserver   u:object_r:hal_camera_default_exec:s0
+/vendor/bin/nvram_daemon         u:object_r:nvram_daemon_exec:s0
+
+# --- SELinux round 1 ---
+# Mali mapper and its deps are loaded into app/system processes
+/vendor/lib(64)?/hw/mapper\.arm\.so                                   u:object_r:same_process_hal_file:s0
+/vendor/lib(64)?/hw/android\.hardware\.graphics\.mapper@2\.0-impl-camshim\.so u:object_r:same_process_hal_file:s0
+/vendor/lib(64)?/arm\.graphics-V[0-9]+-ndk\.so                        u:object_r:same_process_hal_file:s0
+/vendor/lib(64)?/android\.hardware\.graphics\.allocator-V[0-9]+-arm\.so u:object_r:same_process_hal_file:s0
+/vendor/lib(64)?/android\.hardware\.graphics\.allocator@[0-9.]+\.so   u:object_r:same_process_hal_file:s0
+/vendor/lib(64)?/libdrm\.so                                           u:object_r:same_process_hal_file:s0
+
+# Firmware loaded by the kernel
+/vendor/firmware(/.*)?           u:object_r:vendor_firmware_file:s0
+
+# DRM, zram
+/dev/dri/card[0-9]+              u:object_r:gpu_device:s0
+/dev/block/zram[0-9]+            u:object_r:swap_block_device:s0
+
+# MediaTek camera nodes
+/dev/kd_camera_hw.*              u:object_r:mtk_camera_device:s0
+/dev/camera-.*                   u:object_r:mtk_camera_device:s0
+/dev/seninf.*                    u:object_r:mtk_camera_device:s0
+/dev/(MAIN|SUB|MAIN2|MAIN3)AF    u:object_r:mtk_camera_device:s0
+
+# nvdata partition
+/mnt/vendor/nvdata(/.*)?         u:object_r:nvdata_file:s0

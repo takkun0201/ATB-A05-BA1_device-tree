@@ -1,0 +1,36 @@
+// Passthrough mapper 2.1 (also serving 2.0) for the stock camera HAL; see Mapper.cpp.
+//
+// The HIDL passthrough loader looks for <package>@<requested version>-impl*.so,
+// so the same implementation is installed twice:
+//   hw/android.hardware.graphics.mapper@2.1-impl.so          (IMapper 2.1 lookups)
+//   hw/android.hardware.graphics.mapper@2.0-impl-camshim.so  (IMapper 2.0 lookups,
+//       used by libmtkcam_grallocutils; AOSP owns the plain 2.0 -impl.so name)
+cc_defaults {
+    name: "camshim_mapper_defaults",
+    vendor: true,
+    relative_install_path: "hw",
+    srcs: ["Mapper.cpp"],
+    shared_libs: [
+        "android.hardware.graphics.mapper@2.0",
+        "android.hardware.graphics.mapper@2.1",
+        "libbase",
+        "libhidlbase",
+        "libutils",
+        "liblog",
+        "libcutils",
+        "libsync",
+        "libui",
+    ],
+    cflags: ["-Wall", "-Werror"],
+}
+
+cc_library_shared {
+    name: "android.hardware.graphics.mapper@2.1-impl-camshim",
+    defaults: ["camshim_mapper_defaults"],
+    stem: "android.hardware.graphics.mapper@2.1-impl",
+}
+
+cc_library_shared {
+    name: "android.hardware.graphics.mapper@2.0-impl-camshim",
+    defaults: ["camshim_mapper_defaults"],
+}

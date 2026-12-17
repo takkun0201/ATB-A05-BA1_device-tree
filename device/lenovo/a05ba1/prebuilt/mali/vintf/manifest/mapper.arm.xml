@@ -1,0 +1,10 @@
+<!--
+    Input:
+        vendor/arm/android-gralloc/android/src/stablec/mapper/mapper.arm.xml
+-->
+<manifest version="8.0" type="device">
+    <hal format="native">
+        <name>mapper</name>
+        <fqname>@5.0/arm</fqname>
+    </hal>
+</manifest>

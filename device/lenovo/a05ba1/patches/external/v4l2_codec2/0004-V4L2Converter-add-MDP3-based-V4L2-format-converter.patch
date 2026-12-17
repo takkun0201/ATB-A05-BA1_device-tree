@@ -1,0 +1,766 @@
+From 2695696520364963fa2eaa7c5f321e15f9ef3777 Mon Sep 17 00:00:00 2001
+From: Wojciech Bieganski <wbieganski@baylibre.com>
+Date: Mon, 20 Apr 2026 11:33:00 +0000
+Subject: [PATCH 4/9] V4L2Converter: add MDP3-based V4L2 format converter
+
+Add a VideoConverter implementation that converts decoder
+output frames (e.g. MM21) to NV12 using a V4L2 M2M converter
+device (MDP3).
+
+Also fix an ALOGW call in V4L2Device::enumerateDevicesForType().
+
+Change-Id: Ie873168af8ae5aa661e29ae429dd675b4ab41ff5
+Signed-off-by: Wojciech Bieganski <wbieganski@baylibre.com>
+(cherry picked from commit ae4bd26042184bf62c7648101c7c8d8e0e4f063c)
+---
+ components/Android.bp                         |   1 +
+ components/VideoConverter.cpp                 |  11 +
+ .../v4l2_codec2/components/VideoConverter.h   |  46 ++
+ v4l2/Android.bp                               |   1 +
+ v4l2/V4L2Converter.cpp                        | 526 ++++++++++++++++++
+ v4l2/include/v4l2_codec2/v4l2/V4L2Converter.h | 105 ++++
+ 6 files changed, 690 insertions(+)
+ create mode 100644 components/VideoConverter.cpp
+ create mode 100644 components/include/v4l2_codec2/components/VideoConverter.h
+ create mode 100644 v4l2/V4L2Converter.cpp
+ create mode 100644 v4l2/include/v4l2_codec2/v4l2/V4L2Converter.h
+
+diff --git a/components/Android.bp b/components/Android.bp
+index 73efcf2..578e59e 100644
+--- a/components/Android.bp
++++ b/components/Android.bp
+@@ -25,6 +25,7 @@ cc_library {
+         "EncodeInterface.cpp",
+         "VideoDecoder.cpp",
+         "VideoEncoder.cpp",
++        "VideoConverter.cpp",
+     ],
+     export_include_dirs: [
+         "include",
+diff --git a/components/VideoConverter.cpp b/components/VideoConverter.cpp
+new file mode 100644
+index 0000000..ae9bd79
+--- /dev/null
++++ b/components/VideoConverter.cpp
+@@ -0,0 +1,11 @@
++// Copyright 2025 BayLibre. All rights reserved.
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include <v4l2_codec2/components/VideoConverter.h>
++
++namespace android {
++
++VideoConverter::~VideoConverter() = default;
++
++}  // namespace android
+diff --git a/components/include/v4l2_codec2/components/VideoConverter.h b/components/include/v4l2_codec2/components/VideoConverter.h
+new file mode 100644
+index 0000000..ea89044
+--- /dev/null
++++ b/components/include/v4l2_codec2/components/VideoConverter.h
+@@ -0,0 +1,46 @@
++// Copyright 2025 BayLibre. All rights reserved.
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef ANDROID_V4L2_CODEC2_COMPONENTS_VIDEO_CONVERTER_H
++#define ANDROID_V4L2_CODEC2_COMPONENTS_VIDEO_CONVERTER_H
++
++#include <stdint.h>
++#include <memory>
++
++#include <base/callback.h>
++
++#include <v4l2_codec2/common/VideoTypes.h>
++#include <v4l2_codec2/common/VideoPixelFormat.h>
++#include <v4l2_codec2/components/BitstreamBuffer.h>
++#include <v4l2_codec2/components/VideoFrame.h>
++#include <v4l2_codec2/components/VideoFramePool.h>
++
++namespace android {
++
++class VideoConverter {
++public:
++    enum class ConvertStatus {
++        kOk = 0,   // Everything went as planned.
++        kAborted,  // Read aborted due to Flush() during pending read.
++        kError,    // Converter returned decode error.
++    };
++    static const char* ConverterStatusToString(ConvertStatus status);
++
++    using GetPoolCB = ::base::RepeatingCallback<std::unique_ptr<VideoFramePool>(
++            const ui::Size& size, const VideoPixelFormat pixelFormat, size_t numOutputBuffers, bool isConverterNeeded)>;
++    using ConvertCB = ::base::OnceCallback<void(std::unique_ptr<VideoFrame>, ConvertStatus)>;
++    using OutputCB = ::base::RepeatingCallback<void(std::unique_ptr<VideoFrame>)>;
++    using ErrorCB = ::base::RepeatingCallback<void()>;
++
++    virtual ~VideoConverter();
++
++    virtual void convert(std::unique_ptr<VideoFrame> frame, ConvertCB cb) = 0;
++    virtual void configure(const ui::Size& size, const VideoPixelFormat pixelFormat, size_t numOutputBuffers) = 0;
++    virtual void drain(ConvertCB cb) = 0;
++    virtual void flush() = 0;
++};
++
++}  // namespace android
++
++#endif  // ANDROID_V4L2_CODEC2_COMPONENTS_VIDEO_CONVERTER_H
+diff --git a/v4l2/Android.bp b/v4l2/Android.bp
+index fe8043b..ec7badf 100644
+--- a/v4l2/Android.bp
++++ b/v4l2/Android.bp
+@@ -19,6 +19,7 @@ cc_library {
+         "V4L2ComponentCommon.cpp",
+         "V4L2ComponentFactory.cpp",
+         "V4L2ComponentStore.cpp",
++        "V4L2Converter.cpp",
+         "V4L2Decoder.cpp",
+         "V4L2DecodeComponent.cpp",
+         "V4L2Device.cpp",
+diff --git a/v4l2/V4L2Converter.cpp b/v4l2/V4L2Converter.cpp
+new file mode 100644
+index 0000000..94e9738
+--- /dev/null
++++ b/v4l2/V4L2Converter.cpp
+@@ -0,0 +1,526 @@
++// Copyright 2025 BayLibre. All rights reserved.
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++//#define LOG_NDEBUG 0
++#define LOG_TAG "V4L2Converter"
++
++#include <v4l2_codec2/v4l2/V4L2Converter.h>
++
++#include <stdint.h>
++
++#include <algorithm>
++#include <vector>
++
++#include <base/bind.h>
++#include <base/files/scoped_file.h>
++#include <base/memory/ptr_util.h>
++#include <log/log.h>
++
++#include <v4l2_codec2/common/Common.h>
++#include <v4l2_codec2/common/Fourcc.h>
++
++namespace android {
++namespace {
++
++// Currently we only support converting to NV12
++constexpr VideoPixelFormat kOutputFormat = VideoPixelFormat::NV12;
++
++}  // namespace
++
++// static
++std::unique_ptr<VideoConverter> V4L2Converter::Create(
++        GetPoolCB getPoolCb, OutputCB outputCb, ErrorCB errorCb,
++        scoped_refptr<::base::SequencedTaskRunner> taskRunner) {
++    std::unique_ptr<V4L2Converter> converter =
++            ::base::WrapUnique<V4L2Converter>(new V4L2Converter(taskRunner));
++    if (!converter->start(std::move(getPoolCb), std::move(outputCb),
++                std::move(errorCb))) {
++        return nullptr;
++    }
++    return converter;
++}
++
++V4L2Converter::V4L2Converter(scoped_refptr<::base::SequencedTaskRunner> taskRunner)
++      : mTaskRunner(std::move(taskRunner)) {
++    ALOGV("%s()", __func__);
++
++    mWeakThis = mWeakThisFactory.GetWeakPtr();
++}
++
++V4L2Converter::~V4L2Converter() {
++    ALOGV("%s()", __func__);
++    ALOG_ASSERT(mTaskRunner->RunsTasksInCurrentSequence());
++
++    mWeakThisFactory.InvalidateWeakPtrs();
++
++    // Streamoff input and output queue.
++    if (mOutputQueue) {
++        mOutputQueue->streamoff();
++        mOutputQueue->deallocateBuffers();
++        mOutputQueue = nullptr;
++    }
++    if (mInputQueue) {
++        mInputQueue->streamoff();
++        mInputQueue->deallocateBuffers();
++        mInputQueue = nullptr;
++    }
++    if (mDevice) {
++        mDevice->stopPolling();
++        mDevice = nullptr;
++    }
++}
++
++bool V4L2Converter::start(GetPoolCB getPoolCb, OutputCB outputCb, ErrorCB errorCb) {
++    ALOGV("%s()", __func__);
++    ALOG_ASSERT(mTaskRunner->RunsTasksInCurrentSequence());
++
++    mGetPoolCb = std::move(getPoolCb);
++    mOutputCb = std::move(outputCb);
++    mErrorCb = std::move(errorCb);
++
++    if (mState == State::Error) {
++        ALOGE("Ignore due to error state.");
++        return false;
++    }
++
++    mDevice = V4L2Device::create();
++
++    // Create Input/Output V4L2Queue, and setup input queue.
++    mInputQueue = mDevice->getQueue(V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE);
++    mOutputQueue = mDevice->getQueue(V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE);
++    if (!mInputQueue || !mOutputQueue) {
++        ALOGE("Failed to create V4L2 queue.");
++        return false;
++    }
++
++    setState(State::Idle);
++    return true;
++}
++
++void V4L2Converter::configure(const ui::Size& size, VideoPixelFormat inputPixelFormat, size_t numBuffers) {
++    ALOGV("%s()", __func__);
++
++    auto in_fcc = Fourcc::fromVideoPixelFormat(inputPixelFormat, true);
++    auto out_fcc = Fourcc::fromVideoPixelFormat(kOutputFormat, true);
++
++    if (mState == State::ConfiguredIdle) {
++        flush();
++    }
++
++    if (!mDevice->open(V4L2Device::Type::kConverter, out_fcc->toV4L2PixFmt())) {
++        ALOGE("Failed to open converter device");
++        onError();
++    }
++
++    // setup input queue
++    auto in_format = mInputQueue->setFormat(in_fcc->toV4L2PixFmt(), size, 0, 0);
++    if (!in_format) {
++        ALOGE("Failed to call IOCTL to set input format.");
++        onError();
++    }
++    ALOG_ASSERT(in_format->fmt.pix_mp.pixelformat == in_fcc->toV4L2PixFmt());
++
++    if (mInputQueue->allocateBuffers(numBuffers, V4L2_MEMORY_DMABUF) == 0) {
++        ALOGE("Failed to allocate input buffer.");
++        onError();
++    }
++
++    if (!mInputQueue->streamon()) {
++        ALOGE("Failed to streamon input queue.");
++        onError();
++    }
++
++    // setup output queue
++    auto out_format = mOutputQueue->setFormat(out_fcc->toV4L2PixFmt(), size, 0, 0);
++    if (!out_format) {
++        ALOGE("Failed to call IOCTL to set output format.");
++        onError();
++    }
++    ALOG_ASSERT(out_format->fmt.pix_mp.pixelformat == out_fcc->toV4L2PixFmt());
++
++    if (mOutputQueue->allocateBuffers(numBuffers, V4L2_MEMORY_DMABUF) == 0) {
++        ALOGE("Failed to allocate output buffer.");
++        onError();
++    }
++
++    if (!mOutputQueue->streamon()) {
++        ALOGE("Failed to streamon output queue.");
++        onError();
++    }
++
++    mVideoFramePool.reset();
++    mVideoFramePool =
++            mGetPoolCb.Run(size, kOutputFormat, numBuffers, false);
++    if (!mVideoFramePool) {
++        ALOGE("Failed to get block pool with size: %s", toString(size).c_str());
++        onError();
++    }
++
++    if (!mDevice->startPolling(::base::BindRepeating(&V4L2Converter::serviceDeviceTask, mWeakThis),
++                               ::base::BindRepeating(&V4L2Converter::onError, mWeakThis))) {
++        ALOGE("Failed to start polling V4L2 device.");
++        onError();
++    }
++
++    setState(State::ConfiguredIdle);
++}
++
++void V4L2Converter::convert(std::unique_ptr<VideoFrame> frame, ConvertCB convertCb) {
++    ALOGV("%s()", __func__);
++    ALOG_ASSERT(mTaskRunner->RunsTasksInCurrentSequence());
++
++    if (mState == State::Error || mState == State::Idle) {
++        ALOGE("Ignore due to error or not configured state.");
++        mTaskRunner->PostTask(FROM_HERE, ::base::BindOnce(std::move(convertCb), nullptr,
++                                                          VideoConverter::ConvertStatus::kError));
++        return;
++    }
++
++    if (mState == State::ConfiguredIdle) {
++        setState(State::Converting);
++    }
++
++    mConvertRequests.push(ConvertRequest(std::move(frame), std::move(convertCb)));
++
++    pumpConvertRequest();
++    tryFetchVideoFrame();
++
++}
++
++void V4L2Converter::drain(ConvertCB drainCb) {
++    ALOGV("%s()", __func__);
++    ALOG_ASSERT(mTaskRunner->RunsTasksInCurrentSequence());
++
++    switch (mState) {
++    case State::Idle:
++    case State::ConfiguredIdle:
++        ALOGV("Nothing need to drain, ignore.");
++        mTaskRunner->PostTask(
++                FROM_HERE, ::base::BindOnce(std::move(drainCb), nullptr,
++                                            VideoConverter::ConvertStatus::kOk));
++        return;
++
++    case State::Converting:
++        mConvertRequests.push(ConvertRequest(nullptr, std::move(drainCb)));
++        pumpConvertRequest();
++        return;
++
++    case State::Error:
++        ALOGE("Ignore due to wrong state: %s", StateToString(mState));
++        mTaskRunner->PostTask(FROM_HERE, ::base::BindOnce(std::move(drainCb), nullptr,
++                                                          VideoConverter::ConvertStatus::kError));
++        return;
++    }
++}
++
++void V4L2Converter::pumpConvertRequest() {
++    ALOGV("%s()", __func__);
++    ALOG_ASSERT(mTaskRunner->RunsTasksInCurrentSequence());
++
++    if (mState != State::Converting) return;
++
++    while (!mConvertRequests.empty()) {
++        // Drain the converter
++        if (mConvertRequests.front().frame == nullptr) {
++            ALOGV("%s() draining", __func__);
++
++            if (mInputQueue->queuedBuffersCount() > 0) {
++                ALOGE("Wait for all input buffers dequeued.");
++                return;
++            }
++
++            auto request = std::move(mConvertRequests.front());
++            mConvertRequests.pop();
++
++            std::move(request.cb).Run(nullptr, VideoConverter::ConvertStatus::kOk);
++
++            setState(State::ConfiguredIdle);
++            return;
++        }
++
++        // Pause if no free input buffer. We resume converting after dequeueing input buffers.
++        auto inputBuffer = mInputQueue->getFreeBuffer();
++        if (!inputBuffer) {
++            ALOGV("There is no free input buffer.");
++            return;
++        }
++
++        auto request = std::move(mConvertRequests.front());
++        mConvertRequests.pop();
++
++        const int32_t bitstreamId = request.frame->getBitstreamId();
++        inputBuffer->setTimeStamp({.tv_sec = bitstreamId});
++
++        // TODO: workaround for MM21 offset
++        // in non-contiguous multi plane case we use one data buffer/fd but we _tell_ the
++        // V4L2 we are going to use two separate planes, UV plane with additional offset
++        // within a buffer
++        auto codedSize = request.frame->size();
++        inputBuffer->setPlaneSize(1, (codedSize.width * codedSize.height * 3 / 2));
++        inputBuffer->setPlaneDataOffset(1, (codedSize.width * codedSize.height));
++
++        if (!std::move(*inputBuffer).queueDMABuf(request.frame->getFDs())) {
++            ALOGE("%s(): Failed to QBUF to input queue, bitstreamId=%d", __func__, bitstreamId);
++            onError();
++            return;
++        }
++
++        mPendingConvertRqs.insert(std::make_pair(bitstreamId, std::move(request)));
++    }
++}
++
++void V4L2Converter::flush() {
++    ALOGV("%s()", __func__);
++    ALOG_ASSERT(mTaskRunner->RunsTasksInCurrentSequence());
++
++    if (mState == State::Idle || mState == State::ConfiguredIdle) {
++        ALOGV("Nothing need to flush, ignore.");
++        return;
++    }
++    if (mState == State::Error) {
++        ALOGE("Ignore due to error state.");
++        return;
++    }
++
++    // Call all pending callbacks.
++    for (auto& item : mPendingConvertRqs) {
++        auto frame = std::move(item.second.frame);
++        std::move(item.second).cb.Run(std::move(frame), VideoConverter::ConvertStatus::kAborted);
++    }
++    mPendingConvertRqs.clear();
++
++    // Streamoff both V4L2 queues to drop input and output buffers.
++    const bool isOutputStreaming = mOutputQueue->isStreaming();
++    mDevice->stopPolling();
++    mOutputQueue->streamoff();
++    mFrameAtDevice.clear();
++    mInputQueue->streamoff();
++
++    // Streamon both V4L2 queues.
++    mInputQueue->streamon();
++    if (isOutputStreaming) {
++        mOutputQueue->streamon();
++    }
++
++    // If there is no free buffer at mOutputQueue, tryFetchVideoFrame() should be triggerred after
++    // a buffer is DQBUF from output queue. Now all the buffers are dropped at mOutputQueue, we
++    // have to trigger tryFetchVideoFrame() here.
++    if (mVideoFramePool) {
++        tryFetchVideoFrame();
++    }
++
++    if (!mDevice->startPolling(::base::BindRepeating(&V4L2Converter::serviceDeviceTask, mWeakThis),
++                               ::base::BindRepeating(&V4L2Converter::onError, mWeakThis))) {
++        ALOGE("Failed to start polling V4L2 device.");
++        onError();
++        return;
++    }
++
++    setState(State::ConfiguredIdle);
++}
++
++void V4L2Converter::serviceDeviceTask(bool event) {
++    ALOGV("%s(event=%d) state=%s InputQueue(%s):%zu+%zu/%zu, OutputQueue(%s):%zu+%zu/%zu", __func__,
++          event, StateToString(mState), (mInputQueue->isStreaming() ? "streamon" : "streamoff"),
++          mInputQueue->freeBuffersCount(), mInputQueue->queuedBuffersCount(),
++          mInputQueue->allocatedBuffersCount(),
++          (mOutputQueue->isStreaming() ? "streamon" : "streamoff"),
++          mOutputQueue->freeBuffersCount(), mOutputQueue->queuedBuffersCount(),
++          mOutputQueue->allocatedBuffersCount());
++    ALOG_ASSERT(mTaskRunner->RunsTasksInCurrentSequence());
++
++    if (mState == State::Error) return;
++
++    // Dequeue output and input queue.
++    bool inputDequeued = false;
++    while (mInputQueue->queuedBuffersCount() > 0) {
++        bool success;
++        V4L2ReadableBufferRef dequeuedBuffer;
++        std::tie(success, dequeuedBuffer) = mInputQueue->dequeueBuffer();
++        if (!success) {
++            ALOGE("Failed to dequeue buffer from input queue.");
++            onError();
++            return;
++        }
++        if (!dequeuedBuffer) break;
++
++        inputDequeued = true;
++
++        // Run the corresponding convert callback.
++        int32_t id = dequeuedBuffer->getTimeStamp().tv_sec;
++        ALOGV("DQBUF from input queue, bitstreamId=%d", id);
++        auto it = mPendingConvertRqs.find(id);
++        if (it == mPendingConvertRqs.end()) {
++            ALOGW("Callback is already abandoned.");
++            continue;
++        }
++        auto frame = std::move(it->second).frame;
++        mVisibleRect = frame->getVisibleRect();
++        std::move(it->second).cb.Run(std::move(frame), VideoConverter::ConvertStatus::kOk);
++        mPendingConvertRqs.erase(it);
++    }
++
++    bool outputDequeued = false;
++    while (mOutputQueue->queuedBuffersCount() > 0) {
++        bool success;
++        V4L2ReadableBufferRef dequeuedBuffer;
++        std::tie(success, dequeuedBuffer) = mOutputQueue->dequeueBuffer();
++        if (!success) {
++            ALOGE("Failed to dequeue buffer from output queue.");
++            onError();
++            return;
++        }
++        if (!dequeuedBuffer) break;
++
++        outputDequeued = true;
++
++        const size_t bufferId = dequeuedBuffer->bufferId();
++        const int32_t bitstreamId = static_cast<int32_t>(dequeuedBuffer->getTimeStamp().tv_sec);
++        const size_t bytesUsed = dequeuedBuffer->getPlaneBytesUsed(0);
++        ALOGV("DQBUF from output queue, bufferId=%zu, bitstreamId=%d, bytesused=%zu",
++              bufferId, bitstreamId, bytesUsed);
++
++        // Get the corresponding VideoFrame of the dequeued buffer.
++        auto it = mFrameAtDevice.find(bufferId);
++        ALOG_ASSERT(it != mFrameAtDevice.end(), "buffer %zu is not found at mFrameAtDevice",
++                    bufferId);
++        auto frame = std::move(it->second);
++        mFrameAtDevice.erase(it);
++
++        if (bytesUsed > 0) {
++            ALOGV("Send output frame(bitstreamId=%d) to client", bitstreamId);
++            frame->setBitstreamId(bitstreamId);
++            frame->setVisibleRect(mVisibleRect);
++            mOutputCb.Run(std::move(frame));
++        }
++    }
++
++    // We freed some input buffers, continue handling convert requests.
++    if (inputDequeued) {
++        mTaskRunner->PostTask(FROM_HERE,
++                              ::base::BindOnce(&V4L2Converter::pumpConvertRequest, mWeakThis));
++    }
++    // We free some output buffers, try to get VideoFrame.
++    if (outputDequeued) {
++        mTaskRunner->PostTask(FROM_HERE,
++                              ::base::BindOnce(&V4L2Converter::tryFetchVideoFrame, mWeakThis));
++    }
++}
++
++void V4L2Converter::tryFetchVideoFrame() {
++    ALOGV("%s()", __func__);
++    ALOG_ASSERT(mTaskRunner->RunsTasksInCurrentSequence());
++
++    if (!mVideoFramePool) {
++        ALOGE("mVideoFramePool is null, failed to get the instance after resolution change?");
++        onError();
++        return;
++    }
++
++    if (mOutputQueue->freeBuffersCount() == 0) {
++        ALOGV("No free V4L2 output buffers, ignore.");
++        return;
++    }
++
++    if (!mVideoFramePool->getVideoFrame(
++                ::base::BindOnce(&V4L2Converter::onVideoFrameReady, mWeakThis))) {
++        ALOGV("%s(): Previous callback is running, ignore.", __func__);
++    }
++}
++
++void V4L2Converter::onVideoFrameReady(
++        std::optional<VideoFramePool::FrameWithBlockId> frameWithBlockId) {
++    ALOGV("%s()", __func__);
++    ALOG_ASSERT(mTaskRunner->RunsTasksInCurrentSequence());
++
++    if (!frameWithBlockId) {
++        ALOGE("Got nullptr VideoFrame.");
++        onError();
++        return;
++    }
++
++    // Unwrap our arguments.
++    std::unique_ptr<VideoFrame> frame;
++    uint32_t blockId;
++    std::tie(frame, blockId) = std::move(*frameWithBlockId);
++
++    std::optional<V4L2WritableBufferRef> outputBuffer;
++    // Find the V4L2 buffer that is associated with this block.
++    auto iter = mBlockIdToV4L2Id.find(blockId);
++    if (iter != mBlockIdToV4L2Id.end()) {
++        // If we have met this block in the past, reuse the same V4L2 buffer.
++        outputBuffer = mOutputQueue->getFreeBuffer(iter->second);
++    } else if (mBlockIdToV4L2Id.size() < mOutputQueue->allocatedBuffersCount()) {
++        // If this is the first time we see this block, give it the next
++        // available V4L2 buffer.
++        const size_t v4l2BufferId = mBlockIdToV4L2Id.size();
++        mBlockIdToV4L2Id.emplace(blockId, v4l2BufferId);
++        outputBuffer = mOutputQueue->getFreeBuffer(v4l2BufferId);
++    } else {
++        // If this happens, this is a bug in VideoFramePool. It should never
++        // provide more blocks than we have V4L2 buffers.
++        ALOGE("Got more different blocks than we have V4L2 buffers for.");
++    }
++
++    if (!outputBuffer) {
++        ALOGE("V4L2 buffer not available. blockId=%u", blockId);
++        onError();
++        return;
++    }
++
++    uint32_t v4l2Id = outputBuffer->bufferId();
++    ALOGV("QBUF to output queue, blockId=%u, V4L2Id=%u", blockId, v4l2Id);
++
++    if (!std::move(*outputBuffer).queueDMABuf(frame->getFDs())) {
++        ALOGE("%s(): Failed to QBUF to output queue, blockId=%u, V4L2Id=%u", __func__, blockId,
++              v4l2Id);
++        onError();
++        return;
++    }
++    if (mFrameAtDevice.find(v4l2Id) != mFrameAtDevice.end()) {
++        ALOGE("%s(): V4L2 buffer %d already enqueued.", __func__, v4l2Id);
++        onError();
++        return;
++    }
++    mFrameAtDevice.insert(std::make_pair(v4l2Id, std::move(frame)));
++
++    tryFetchVideoFrame();
++}
++
++void V4L2Converter::onError() {
++    ALOGV("%s()", __func__);
++    ALOG_ASSERT(mTaskRunner->RunsTasksInCurrentSequence());
++
++    setState(State::Error);
++    mErrorCb.Run();
++}
++
++void V4L2Converter::setState(State newState) {
++    ALOGV("%s(%s)", __func__, StateToString(newState));
++    ALOG_ASSERT(mTaskRunner->RunsTasksInCurrentSequence());
++
++    if (mState == newState) return;
++    if (mState == State::Error) {
++        ALOGV("Already in Error state.");
++        return;
++    }
++
++    mState = newState;
++}
++
++// static
++const char* V4L2Converter::StateToString(State state) {
++    switch (state) {
++    case State::Idle:
++        return "Idle";
++    case State::Converting:
++        return "Converting";
++    case State::ConfiguredIdle:
++        return "ConfiguredIdle";
++    case State::Error:
++        return "Error";
++    }
++}
++
++}  // namespace android
+diff --git a/v4l2/include/v4l2_codec2/v4l2/V4L2Converter.h b/v4l2/include/v4l2_codec2/v4l2/V4L2Converter.h
+new file mode 100644
+index 0000000..6c57b69
+--- /dev/null
++++ b/v4l2/include/v4l2_codec2/v4l2/V4L2Converter.h
+@@ -0,0 +1,105 @@
++// Copyright 2025 BayLibre. All rights reserved.
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef ANDROID_V4L2_CODEC2_COMPONENTS_V4L2_CONVERTER_H
++#define ANDROID_V4L2_CODEC2_COMPONENTS_V4L2_CONVERTER_H
++
++#include <stdint.h>
++
++#include <memory>
++#include <optional>
++
++#include <base/callback.h>
++#include <base/memory/weak_ptr.h>
++
++#include <ui/Rect.h>
++#include <ui/Size.h>
++#include <v4l2_codec2/v4l2/V4L2Device.h>
++#include <v4l2_codec2/common/VideoTypes.h>
++#include <v4l2_codec2/components/VideoConverter.h>
++#include <v4l2_codec2/components/VideoFrame.h>
++#include <v4l2_codec2/components/VideoFramePool.h>
++
++namespace android {
++
++class V4L2Converter : public VideoConverter {
++public:
++    static std::unique_ptr<VideoConverter> Create(
++            GetPoolCB getPoolCB, OutputCB outputCb, ErrorCB errorCb,
++            scoped_refptr<::base::SequencedTaskRunner> taskRunner);
++    ~V4L2Converter() override;
++
++    void convert(std::unique_ptr<VideoFrame> frame, ConvertCB cb) override;
++    void configure(const ui::Size& size, VideoPixelFormat pixelFormat, size_t numBuffers) override;
++    void drain(ConvertCB drainCb);
++    void flush() override;
++
++private:
++    enum class State {
++        Idle,
++        ConfiguredIdle,
++        Converting,
++        Error,
++    };
++    static const char* StateToString(State state);
++
++    struct ConvertRequest {
++        ConvertRequest(std::unique_ptr<VideoFrame> frame, ConvertCB convertCb)
++              : frame(std::move(frame)), cb(std::move(convertCb)) {}
++        ConvertRequest(ConvertRequest&&) = default;
++        ~ConvertRequest() = default;
++
++        std::unique_ptr<VideoFrame> frame;
++        ConvertCB cb;
++    };
++
++    V4L2Converter(scoped_refptr<::base::SequencedTaskRunner> taskRunner);
++
++    bool start(GetPoolCB getPoolCb, OutputCB outputCb, ErrorCB errorCb);
++    void pumpConvertRequest();
++
++    void serviceDeviceTask(bool event);
++
++    void tryFetchVideoFrame();
++    void onVideoFrameReady(std::optional<VideoFramePool::FrameWithBlockId> frameWithBlockId);
++
++    void setState(State newState);
++    void onError();
++
++    //std::unique_ptr<VideoFramePool> mVideoFramePool;
++    std::shared_ptr<VideoFramePool> mVideoFramePool;
++
++    scoped_refptr<V4L2Device> mDevice;
++    scoped_refptr<V4L2Queue> mInputQueue;
++    scoped_refptr<V4L2Queue> mOutputQueue;
++
++    std::queue<ConvertRequest> mConvertRequests;
++    std::map<int32_t, ConvertRequest> mPendingConvertRqs;
++
++    size_t mMinNumOutputBuffers = 0;
++    GetPoolCB mGetPoolCb;
++    OutputCB mOutputCb;
++    ErrorCB mErrorCb;
++
++    ui::Size mCodedSize;
++    Rect mVisibleRect;
++
++    std::map<size_t, std::unique_ptr<VideoFrame>> mFrameAtDevice;
++
++    // Block IDs can be arbitrarily large, but we only have a limited number of
++    // buffers. This maintains an association between a block ID and a specific
++    // V4L2 buffer index.
++    std::map<size_t, size_t> mBlockIdToV4L2Id;
++
++    State mState = State::Idle;
++
++    scoped_refptr<::base::SequencedTaskRunner> mTaskRunner;
++
++    ::base::WeakPtr<V4L2Converter> mWeakThis;
++    ::base::WeakPtrFactory<V4L2Converter> mWeakThisFactory{this};
++};
++
++}  // namespace android
++
++#endif  // ANDROID_V4L2_CODEC2_COMPONENTS_V4L2_CONVERTER_H
+-- 
+2.43.0
+

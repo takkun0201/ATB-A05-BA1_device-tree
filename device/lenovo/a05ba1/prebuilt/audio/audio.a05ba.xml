@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<audiohal>
+    <mixer name="a05ba">
+        <init>
+            <ctl name="AIN Mux" val="INT ADC"/>
+            <ctl name="O03 I05 Switch" val="1"/>
+            <ctl name="O04 I06 Switch" val="1"/>
+            <ctl name="INT ADDA O03_O04 Switch" val="1"/>
+            <ctl name="AUD_CLK_BUF_Switch" val="On"/>
+            <ctl name="O09 I03 Switch" val="1"/>
+            <ctl name="O10 I04 Switch" val="1"/>
+        </init>
+    </mixer>
+
+    <device name="speaker">
+        <path name="on">
+            <ctl name="Speaker_Amp_Switch" val="On"/>
+            <ctl name="Speaker Switch" val="1"/>
+        </path>
+        <path name="off">
+            <ctl name="Speaker Switch" val="0"/>
+            <ctl name="Speaker_Amp_Switch" val="Off"/>
+        </path>
+    </device>
+
+    <device name="headphone">
+        <path name="on">
+            <ctl name="Audio_Amp_R_Switch" val="On"/>
+            <ctl name="Audio_Amp_L_Switch" val="On"/>
+        </path>
+        <path name="off">
+            <ctl name="Audio_Amp_R_Switch" val="Off"/>
+            <ctl name="Audio_Amp_L_Switch" val="Off"/>
+        </path>
+    </device>
+
+    <device name="mic">
+        <path name="on">
+            <ctl name="Audio_MicSource1_Setting" val="ADC1"/>
+            <ctl name="Audio_MIC1_Mode_Select" val="ACCMODE"/>
+            <ctl name="Audio_ADC_1_Sel" val="Preamp"/>
+            <ctl name="Audio_ADC_2_Sel" val="Preamp"/>
+            <ctl name="Audio_Preamp1_Switch" val="IN_ADC1"/>
+            <ctl name="Audio_Preamp2_Switch" val="IN_ADC1"/>
+            <ctl name="Audio_ADC_1_Switch" val="On"/>
+            <ctl name="Audio_ADC_2_Switch" val="On"/>
+        </path>
+        <path name="off">
+            <ctl name="Audio_ADC_2_Switch" val="Off"/>
+            <ctl name="Audio_ADC_1_Switch" val="Off"/>
+        </path>
+    </device>
+
+    <stream type="pcm" dir="out" cardname="a05ba" device="0" rate="48000"/>
+    <stream type="pcm" dir="in" cardname="a05ba" device="3" rate="48000"/>
+</audiohal>

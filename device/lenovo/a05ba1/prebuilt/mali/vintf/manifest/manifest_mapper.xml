@@ -1,0 +1,11 @@
+<!--
+    Input:
+        vendor/arm/android-gralloc/android/src/4.x/mapper/manifest_mapper.xml
+-->
+<manifest version="8.0" type="device">
+    <hal format="hidl">
+        <name>android.hardware.graphics.mapper</name>
+        <transport arch="32+64">passthrough</transport>
+        <fqname>@4.0::IMapper/default</fqname>
+    </hal>
+</manifest>
